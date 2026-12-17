@@ -268,4 +268,4 @@ if mode == "admin":
                 counts,
                 x="Response",
                 y="Percentage (%)",
-                text="
+                text="Percentage (%)",
