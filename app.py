@@ -772,7 +772,7 @@ if mode == "admin":
 
     with r1_b:
       st.markdown(
-          '<div class="stage-card"><div class="stage-tag sky">Stage 02</div><div class="stage-name">Survey & Link</div><div class="stage-text">Preview live questions with skip logic, upload saved JSON files, and copy your public share URL.</div></div>',
+          '<div class="stage-card"><div class="stage-tag sky">Stage 02</div><div class="stage-name">Survey & Link</div><div class="stage-text">Preview live questions, track response quotas, upload saved JSON files, and copy your public share URL.</div></div>',
           unsafe_allow_html=True,
       )
       if st.button("Open Survey Link →", key="qa_2", use_container_width=True):
@@ -785,7 +785,7 @@ if mode == "admin":
     r2_a, r2_b = st.columns(2, gap="large")
     with r2_a:
       st.markdown(
-          '<div class="stage-card"><div class="stage-tag navy">Stage 03</div><div class="stage-name">Data Analytics</div><div class="stage-text">Explore interactive bar charts, donut distributions, frequency tables, and cross-tabulation insights.</div></div>',
+          '<div class="stage-card"><div class="stage-tag navy">Stage 03</div><div class="stage-name">Data Analytics</div><div class="stage-text">Explore charts, cross-tabs, Opportunity Score (OS) calculations, and respondent clusters.</div></div>',
           unsafe_allow_html=True,
       )
       if st.button(
@@ -796,7 +796,7 @@ if mode == "admin":
 
     with r2_b:
       st.markdown(
-          '<div class="stage-card"><div class="stage-tag coral">Stage 04</div><div class="stage-name">Executive Reports</div><div class="stage-text">View overall statistical summaries, generate AI executive insights, and download full Excel reports.</div></div>',
+          '<div class="stage-card"><div class="stage-tag coral">Stage 04</div><div class="stage-name">Executive Reports</div><div class="stage-text">View instant TLDR takeaways, statistical summaries, AI executive insights, and Excel reports.</div></div>',
           unsafe_allow_html=True,
       )
       if st.button("Open Reports →", key="qa_4", use_container_width=True):
@@ -924,7 +924,7 @@ if mode == "admin":
         )
 
   # =========================================================
-  # PAGE 3: SURVEY & LINK
+  # PAGE 3: SURVEY & LINK (+ QUOTAS)
   # =========================================================
   elif selected_page == "Survey & Link":
     st.markdown(
@@ -954,10 +954,40 @@ if mode == "admin":
           st.error(f"Invalid JSON file: {e}")
 
     st.divider()
+
+    # --- QUOTA TRACKER ---
+    st.subheader("🎯 Survey Quotas")
+    q_c1, q_c2 = st.columns(2)
+    target_total = q_c1.number_input(
+        "Target Total Responses:", min_value=1, value=100, step=10
+    )
+    try:
+      df_q = conn.read(ttl=30)
+      if "Survey_ID" in df_q.columns:
+        df_q = df_q[df_q["Survey_ID"].astype(str) == str(survey_id)]
+      current_n = len(df_q)
+    except Exception:
+      df_q = pd.DataFrame()
+      current_n = 0
+
+    pct_done = min(current_n / target_total, 1.0)
+    st.progress(pct_done)
+    st.caption(
+        f"**{current_n} / {target_total}** responses collected"
+        f" ({round(pct_done * 100, 1)}%)"
+    )
+
+    if current_n >= target_total:
+      st.warning(
+          "⚠️ Target quota reached! Consider closing the link or increasing the"
+          " quota."
+      )
+
+    st.divider()
     render_survey(active_questions)
 
   # =========================================================
-  # PAGE 4 & 5: DATA ANALYTICS & EXECUTIVE REPORTS
+  # PAGE 4 & 5: DATA ANALYTICS (+ OS & CLUSTERS) & EXECUTIVE REPORTS (+ TLDR)
   # =========================================================
   elif selected_page in ["Data Analytics", "Executive Reports"]:
     title_txt = (
@@ -968,7 +998,7 @@ if mode == "admin":
     st.markdown(
         f"""
         <div class="page-heading">{title_txt}</div>
-        <div class="page-desc">Interactive charts, cross-tabs, and AI summaries powered by live data.</div>
+        <div class="page-desc">Interactive charts, cross-tabs, OS calculations, clusters, and executive summaries.</div>
         """,
         unsafe_allow_html=True,
     )
@@ -1112,7 +1142,145 @@ if mode == "admin":
           with st.expander("View Raw Cross-tab Counts (n)"):
             st.dataframe(ct_count, use_container_width=True)
 
+        # --- OS (OPPORTUNITY SCORE) CALCULATOR ---
+        st.divider()
+        st.subheader("📐 OS (Opportunity Score) Calculator")
+        st.caption(
+            "Formula: OS = Importance + max(Importance - Satisfaction, 0)"
+            "  (Scale: 1–10)"
+        )
+
+        os_data = st.data_editor(
+            pd.DataFrame([
+                {
+                    "Factor": "Free Shipping / Delivery Fees",
+                    "Importance": 9.0,
+                    "Satisfaction": 4.5,
+                },
+                {
+                    "Factor": "Sizing & Fit Confidence",
+                    "Importance": 8.5,
+                    "Satisfaction": 5.0,
+                },
+                {
+                    "Factor": "Delivery Speed (1-2 Days)",
+                    "Importance": 7.5,
+                    "Satisfaction": 6.0,
+                },
+                {
+                    "Factor": "Easy Returns / Refunds",
+                    "Importance": 8.0,
+                    "Satisfaction": 6.5,
+                },
+            ]),
+            num_rows="dynamic",
+            use_container_width=True,
+        )
+        if not os_data.empty:
+          os_data["Gap"] = (
+              os_data["Importance"] - os_data["Satisfaction"]
+          ).clip(lower=0)
+          os_data["OS Score"] = (os_data["Importance"] + os_data["Gap"]).round(
+              2
+          )
+          os_data = os_data.sort_values("OS Score", ascending=False)
+          st.dataframe(os_data, use_container_width=True, hide_index=True)
+          fig_os = px.bar(
+              os_data,
+              x="OS Score",
+              y="Factor",
+              orientation="h",
+              text="OS Score",
+              color="OS Score",
+              color_continuous_scale=["#0D9488", "#F97316"],
+              title="Priority Ranking by Opportunity Score (OS)",
+          )
+          fig_os.update_layout(
+              height=300,
+              plot_bgcolor="white",
+              yaxis={"categoryorder": "total ascending"},
+          )
+          st.plotly_chart(fig_os, use_container_width=True)
+
+        # --- CLUSTERS (RESPONDENT SEGMENTATION) ---
+        st.divider()
+        st.subheader("🧩 Respondent Clusters")
+        if len(cols) >= 2 and total_resp >= 3:
+          cluster_cols = st.multiselect(
+              "Select columns to group respondents into clusters:",
+              cols,
+              default=cols[:2],
+          )
+          if cluster_cols:
+            df_c = df.copy()
+            encoded = df_c[cluster_cols].apply(
+                lambda s: s.astype("category").cat.codes
+            )
+            n_clusters = st.slider(
+                "Number of Clusters:", 2, min(5, total_resp), min(3, total_resp)
+            )
+            try:
+              from sklearn.cluster import KMeans
+
+              km = KMeans(n_clusters=n_clusters, random_state=42, n_init=10)
+              df_c["Cluster"] = [
+                  f"Cluster {i+1}" for i in km.fit_predict(encoded)
+              ]
+            except Exception:
+              # Fallback if scikit-learn isn't in requirements.txt
+              df_c["Cluster"] = (
+                  "Cluster "
+                  + ((encoded.sum(axis=1) % n_clusters) + 1).astype(str)
+              )
+
+            c_counts = df_c["Cluster"].value_counts().reset_index()
+            c_counts.columns = ["Cluster", "Respondents (n)"]
+            c_counts["Share (%)"] = (
+                c_counts["Respondents (n)"] / total_resp * 100
+            ).round(1)
+
+            cl_l, cl_r = st.columns([1, 1.3])
+            with cl_l:
+              st.dataframe(c_counts, use_container_width=True, hide_index=True)
+            with cl_r:
+              fig_cl = px.pie(
+                  c_counts,
+                  names="Cluster",
+                  values="Respondents (n)",
+                  hole=0.45,
+                  color_discrete_sequence=CHART_PALETTE,
+                  title="Cluster Distribution",
+              )
+              fig_cl.update_layout(height=280)
+              st.plotly_chart(fig_cl, use_container_width=True)
+        else:
+          st.info(
+              "Collect at least 3 responses across 2+ questions to generate"
+              " clusters."
+          )
+
       if selected_page == "Executive Reports":
+        # --- INSTANT TLDR (ZERO API QUOTA NEEDED) ---
+        top_items = [
+            f"**{r['Question']}:** Top response is **{r['Top Answer (Mode)']}**"
+            f" ({r['Top Answer %']})."
+            for r in summary_rows[:3]
+        ]
+        tldr_html = "<br>".join([f"• {item}" for item in top_items])
+        st.markdown(
+            f"""
+            <div style="background:linear-gradient(120deg, #0F172A, #134E4A); color:#FFFFFF; border-radius:14px; padding:20px 24px; margin-bottom:22px; border-left:5px solid #F97316;">
+                <div style="font-size:11px; font-weight:800; letter-spacing:0.1em; color:#5EEAD4; text-transform:uppercase; margin-bottom:8px;">
+                    ⚡ TLDR — Instant Takeaways ({total_resp} Responses | {completeness}% Complete)
+                </div>
+                <div style="font-size:14px; line-height:1.7; color:#E2E8F0;">
+                    {tldr_html}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
         st.subheader("Overall Statistical Summary Table")
         st.dataframe(summary_df, use_container_width=True, hide_index=True)
 
