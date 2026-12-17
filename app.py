@@ -566,6 +566,19 @@ def render_survey(questions):
     st.success("Thank you! Your response has been saved permanently.")
 
 
+def render_back_nav(items):
+  """items: list of (button_label, target_nav_page)"""
+  cols = st.columns(len(items) + 1)
+  for idx, (label, target) in enumerate(items):
+    with cols[idx]:
+      if st.button(
+          label, key=f"back_{target}_{idx}", use_container_width=True
+      ):
+        st.session_state.nav_page = target
+        st.rerun()
+  st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+
+
 active_questions = load_active_questions(survey_id)
 
 if mode == "admin":
@@ -849,6 +862,7 @@ if mode == "admin":
   # PAGE 2: AI BRIEF STUDIO
   # =========================================================
   elif selected_page == "AI Brief Studio":
+    render_back_nav([("← Overview", "Overview")])
     st.markdown(
         """
         <div class="page-heading">AI Questionnaire Generator</div>
@@ -927,6 +941,10 @@ if mode == "admin":
   # PAGE 3: SURVEY & LINK (+ QUOTAS)
   # =========================================================
   elif selected_page == "Survey & Link":
+    render_back_nav([
+        ("← Overview", "Overview"),
+        ("← 1. Brief Studio", "AI Brief Studio"),
+    ])
     st.markdown(
         f"""
         <div class="page-heading">Survey Preview & Public Link (#{survey_id})</div>
@@ -990,6 +1008,20 @@ if mode == "admin":
   # PAGE 4 & 5: DATA ANALYTICS (+ OS & CLUSTERS) & EXECUTIVE REPORTS (+ TLDR)
   # =========================================================
   elif selected_page in ["Data Analytics", "Executive Reports"]:
+    if selected_page == "Data Analytics":
+      render_back_nav([
+          ("← Overview", "Overview"),
+          ("← 1. Brief Studio", "AI Brief Studio"),
+          ("← 2. Survey & Link", "Survey & Link"),
+      ])
+    else:
+      render_back_nav([
+          ("← Overview", "Overview"),
+          ("← 1. Brief Studio", "AI Brief Studio"),
+          ("← 2. Survey & Link", "Survey & Link"),
+          ("← 3. Data Analytics", "Data Analytics"),
+      ])
+
     title_txt = (
         "Data Analytics & Visual Breakdown"
         if selected_page == "Data Analytics"
@@ -1227,7 +1259,6 @@ if mode == "admin":
                   f"Cluster {i+1}" for i in km.fit_predict(encoded)
               ]
             except Exception:
-              # Fallback if scikit-learn isn't in requirements.txt
               df_c["Cluster"] = (
                   "Cluster "
                   + ((encoded.sum(axis=1) % n_clusters) + 1).astype(str)
