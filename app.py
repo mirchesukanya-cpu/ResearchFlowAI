@@ -1,6 +1,7 @@
 import io
 import json
 from google import genai
+from google.genai import types
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -36,8 +37,84 @@ DEFAULT_QUESTIONS = [
     },
 ]
 
+URBANSTYLE_TEMPLATE = [
+    {
+        "id": "Q1_Frequency",
+        "text": "Q1. How often do you shop for clothing or accessories online?",
+        "type": "radio",
+        "options": ["Weekly", "2-3 times a month", "Once a month", "Rarely"],
+        "skip_logic": None,
+    },
+    {
+        "id": "Q2_Abandoned",
+        "text": "Q2. Have you left items in your UrbanStyle cart without buying in the last 3 months?",
+        "type": "radio",
+        "options": ["Yes", "No"],
+        "skip_logic": None,
+    },
+    {
+        "id": "Q3_Reason",
+        "text": "Q3. What were the main reasons you didn't complete the purchase?",
+        "type": "multiselect",
+        "options": [
+            "High delivery fees",
+            "Sizing/fit doubts",
+            "Slow shipping",
+            "Payment issues",
+            "Found cheaper elsewhere",
+            "Just browsing",
+        ],
+        "skip_logic": {"if": "Q2_Abandoned", "equals": "Yes"},
+    },
+    {
+        "id": "Q4_Incentive",
+        "text": "Q4. Which offer would most encourage you to complete your order?",
+        "type": "selectbox",
+        "options": [
+            "Free shipping",
+            "10-15% cart discount",
+            "Faster 1-2 day delivery",
+            "Easy UPI / Pay Later",
+            "Try-at-home / easy returns",
+        ],
+        "skip_logic": None,
+    },
+    {
+        "id": "Q5_Age",
+        "text": "Q5. What is your age group?",
+        "type": "selectbox",
+        "options": ["18-24", "25-32", "33-40"],
+        "skip_logic": None,
+    },
+]
+
 if "active_questions" not in st.session_state:
   st.session_state.active_questions = DEFAULT_QUESTIONS
+
+
+def call_gemini_json(prompt):
+  client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+  response = client.models.generate_content(
+      model="gemini-3.8-flash",
+      contents=prompt,
+      config=types.GenerateContentConfig(
+          response_mime_type="application/json",
+          temperature=0.3,
+      ),
+  )
+  return json.loads(response.text)
+
+
+def call_gemini_text(prompt):
+  client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+  response = client.models.generate_content(
+      model="gemini-3.8-flash",
+      contents=prompt,
+      config=types.GenerateContentConfig(
+          temperature=0.4,
+      ),
+  )
+  return response.text
 
 
 def render_survey():
@@ -116,7 +193,15 @@ if mode == "admin":
         height=120,
     )
 
-    if st.button("Generate Questionnaire"):
+    btn1, btn2 = st.columns([1, 1])
+    with btn1:
+      gen_clicked = st.button("Generate Questionnaire")
+    with btn2:
+      if st.button("⚡ Load UrbanStyle Template (Instant)"):
+        st.session_state.generated_questions = URBANSTYLE_TEMPLATE
+        st.success("UrbanStyle template loaded! Click Launch below.")
+
+    if gen_clicked:
       if not brief.strip():
         st.warning("Please enter a research brief first.")
       elif "GEMINI_API_KEY" not in st.secrets:
@@ -124,33 +209,24 @@ if mode == "admin":
       else:
         with st.spinner("Generating questions..."):
           try:
-            client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
             prompt = f"""
                         You are an experienced market research specialist.
                         Based on this research brief, generate 5 clear, unbiased survey questions with options and suggested skip logic.
-                        Return clean JSON only as a list of objects with keys: id, text, type, options, skip_logic.
+                        Return a JSON array of objects with keys: id, text, type, options, skip_logic.
                         For 'type', use one of: "radio", "selectbox", "multiselect", or "text".
                         For 'skip_logic', use either null or an object like {{"if": "Q1", "equals": "Yes"}}.
 
                         Research Brief:
                         {brief}
                         """
-            response = client.models.generate_content(
-                model="gemini-3.8-flash",
-                contents=prompt,
-                config={"http_options": {"timeout": 60000}},
-            )
-            raw_text = (
-                response.text.strip()
-                .removeprefix("```json")
-                .removesuffix("```")
-                .strip()
-            )
-            questions = json.loads(raw_text)
+            questions = call_gemini_json(prompt)
             st.session_state.generated_questions = questions
             st.success("Questionnaire generated!")
           except Exception as e:
-            st.error(f"Error: {e}")
+            st.error(
+                f"API busy/error: {e}. You can click 'Load UrbanStyle Template"
+                " (Instant)' to continue without waiting."
+            )
 
     if "generated_questions" in st.session_state:
       gq = st.session_state.generated_questions
@@ -323,7 +399,6 @@ if mode == "admin":
         else:
           with st.spinner("Analyzing survey data..."):
             try:
-              client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
               stats_text = summary_df.to_string(index=False)
               ct_text = (
                   ct.to_string() if not ct.empty else "No cross-tab selected."
@@ -343,12 +418,7 @@ if mode == "admin":
               Cross-tab (%):
               {ct_text}
               """
-              res = client.models.generate_content(
-                  model="gemini-3.8-flash",
-                  contents=prompt,
-                  config={"http_options": {"timeout": 30000}},
-              )
-              st.session_state.ai_summary = res.text
+              st.session_state.ai_summary = call_gemini_text(prompt)
             except Exception as e:
               st.error(f"Error generating summary: {e}")
 
