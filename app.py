@@ -38,25 +38,25 @@ st.markdown(
     .brand-row {
         display: flex;
         align-items: center;
-        gap: 11px;
-        margin-bottom: 22px;
+        gap: 12px;
+        margin-bottom: 24px;
         padding-top: 8px;
     }
     .brand-mark {
-        width: 36px;
-        height: 36px;
+        width: 38px;
+        height: 38px;
         border-radius: 10px;
         background: linear-gradient(135deg, #0D9488, #14B8A6);
         color: #FFFFFF !important;
         font-weight: 900;
-        font-size: 18px;
+        font-size: 19px;
         display: flex;
         align-items: center;
         justify-content: center;
         box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35);
     }
     .brand-name {
-        font-size: 18px;
+        font-size: 20px;
         font-weight: 800;
         letter-spacing: -0.02em;
         color: #FFFFFF !important;
@@ -67,17 +67,18 @@ st.markdown(
     .nav-label {
         font-size: 10px;
         font-weight: 700;
-        letter-spacing: 0.12em;
+        letter-spacing: 0.14em;
         color: #64748B !important;
         text-transform: uppercase;
-        margin: 14px 0 8px 6px;
+        margin: 16px 0 8px 6px;
     }
     div[data-testid="stSidebar"] .stRadio > div {
-        gap: 6px;
+        gap: 8px;
     }
     div[data-testid="stSidebar"] .stRadio label {
-        padding: 9px 12px;
+        padding: 10px 14px;
         border-radius: 10px;
+        font-size: 15px;
         transition: all 0.18s ease;
         border: 1px solid transparent;
     }
@@ -88,9 +89,9 @@ st.markdown(
     .status-box {
         background: rgba(15, 23, 42, 0.65);
         border: 1px solid #334155;
-        border-radius: 12px;
-        padding: 14px;
-        margin-top: 26px;
+        border-radius: 14px;
+        padding: 16px;
+        margin-top: 28px;
     }
     .status-dot {
         display: inline-block;
@@ -102,87 +103,96 @@ st.markdown(
         box-shadow: 0 0 8px #2DD4BF;
     }
 
-    /* Typography */
+    /* Spacious & Bold Typography */
     .crumb {
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 700;
         color: #64748B;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-        margin-bottom: 4px;
+        letter-spacing: 0.08em;
+        margin-bottom: 6px;
     }
     .page-heading {
-        font-size: 28px;
+        font-size: 34px;
         font-weight: 800;
         color: #0F172A;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.025em;
         margin: 0;
+        line-height: 1.2;
     }
     .page-desc {
-        font-size: 14px;
+        font-size: 16px;
         color: #475569;
-        margin: 4px 0 20px 0;
+        margin: 6px 0 26px 0;
+    }
+    .section-label {
+        font-size: 20px;
+        font-weight: 800;
+        color: #0F172A;
+        letter-spacing: -0.015em;
+        margin: 28px 0 14px 0;
     }
 
     /* Hero Card with Navy + Teal Gradient */
     .hero-banner {
         background: linear-gradient(125deg, #0F172A 0%, #134E4A 58%, #0D9488 100%);
-        border-radius: 20px;
-        padding: 36px 38px;
+        border-radius: 22px;
+        padding: 46px 44px;
         color: #FFFFFF;
-        margin-bottom: 24px;
-        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+        margin-bottom: 30px;
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
         display: flex;
         justify-content: space-between;
         align-items: center;
-        gap: 24px;
+        gap: 32px;
     }
     .hero-pill {
         display: inline-block;
-        background: rgba(249, 115, 22, 0.22);
-        border: 1px solid rgba(251, 146, 60, 0.45);
+        background: rgba(249, 115, 22, 0.24);
+        border: 1px solid rgba(251, 146, 60, 0.5);
         color: #FED7AA;
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 700;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.09em;
         text-transform: uppercase;
-        padding: 4px 12px;
+        padding: 6px 14px;
         border-radius: 999px;
-        margin-bottom: 12px;
+        margin-bottom: 16px;
     }
     .hero-headline {
-        font-size: 32px;
+        font-size: 40px;
         font-weight: 800;
-        line-height: 1.18;
-        margin: 0 0 10px 0;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        margin: 0 0 14px 0;
         color: #FFFFFF;
     }
     .hero-copy {
-        font-size: 14px;
+        font-size: 16px;
         color: #CBD5E1;
-        max-width: 500px;
-        line-height: 1.55;
+        max-width: 540px;
+        line-height: 1.6;
         margin: 0;
     }
     .hero-stats-pill {
         background: rgba(255, 255, 255, 0.10);
-        border: 1px solid rgba(255, 255, 255, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.22);
         backdrop-filter: blur(8px);
-        border-radius: 14px;
-        padding: 18px 22px;
-        min-width: 210px;
+        border-radius: 16px;
+        padding: 24px 28px;
+        min-width: 230px;
         text-align: center;
     }
     .hero-stats-num {
-        font-size: 34px;
+        font-size: 44px;
         font-weight: 800;
         color: #5EEAD4;
         line-height: 1;
     }
     .hero-stats-lbl {
-        font-size: 12px;
+        font-size: 13px;
         color: #E2E8F0;
-        margin-top: 6px;
+        margin-top: 8px;
         letter-spacing: 0.03em;
     }
 
@@ -190,10 +200,10 @@ st.markdown(
     .pipeline-wrap {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
-        border-radius: 16px;
-        padding: 22px 24px;
-        margin: 10px 0 22px 0;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+        border-radius: 18px;
+        padding: 28px 30px;
+        margin: 12px 0 30px 0;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
     }
     .pipe-step {
         display: flex;
@@ -207,12 +217,12 @@ st.markdown(
         z-index: 2;
     }
     .pipe-circle {
-        width: 42px;
-        height: 42px;
-        margin: 0 auto 8px auto;
+        width: 48px;
+        height: 48px;
+        margin: 0 auto 10px auto;
         border-radius: 50%;
         font-weight: 800;
-        font-size: 14px;
+        font-size: 15px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -224,91 +234,115 @@ st.markdown(
         background: #0D9488;
         border-color: #0D9488;
         color: #FFFFFF;
-        box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35);
+        box-shadow: 0 5px 14px rgba(13, 148, 136, 0.35);
     }
     .pipe-circle.accent {
         background: #F97316;
         border-color: #F97316;
         color: #FFFFFF;
-        box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+        box-shadow: 0 5px 14px rgba(249, 115, 22, 0.3);
     }
     .pipe-title {
-        font-size: 13px;
+        font-size: 15px;
         font-weight: 700;
         color: #0F172A;
     }
     .pipe-sub {
-        font-size: 11px;
+        font-size: 12px;
         color: #64748B;
-        margin-top: 2px;
+        margin-top: 3px;
     }
     .pipe-line {
         flex: 0.45;
         height: 3px;
         background: linear-gradient(90deg, #0D9488, #CBD5E1);
         border-radius: 2px;
-        margin-bottom: 32px;
+        margin-bottom: 36px;
     }
 
     /* Glass KPI Cards */
     .kpi-card {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
-        border-left: 4px solid #0D9488;
-        border-radius: 12px;
-        padding: 16px 18px;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+        border-left: 5px solid #0D9488;
+        border-radius: 14px;
+        padding: 20px 22px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        margin-bottom: 12px;
     }
     .kpi-card.coral { border-left-color: #F97316; }
     .kpi-card.navy  { border-left-color: #0F172A; }
     .kpi-card.sky   { border-left-color: #0284C7; }
     .kpi-lbl {
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 700;
         color: #64748B;
         text-transform: uppercase;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.06em;
     }
     .kpi-val {
-        font-size: 28px;
+        font-size: 34px;
         font-weight: 800;
         color: #0F172A;
-        margin-top: 4px;
+        margin-top: 6px;
+        line-height: 1.1;
     }
     .kpi-note {
-        font-size: 12px;
+        font-size: 13px;
         color: #0D9488;
-        margin-top: 2px;
+        margin-top: 4px;
         font-weight: 600;
     }
 
-    /* Workflow Action Cards */
+    /* Spacious Workflow Action Cards */
     .stage-card {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
-        border-radius: 14px;
-        padding: 20px;
-        min-height: 150px;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+        border-radius: 16px;
+        padding: 26px 26px 22px 26px;
+        min-height: 165px;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+        margin-bottom: 12px;
+        transition: all 0.18s ease;
+    }
+    .stage-card:hover {
+        border-color: #0D9488;
+        box-shadow: 0 6px 18px rgba(13, 148, 136, 0.10);
     }
     .stage-tag {
+        display: inline-block;
         font-size: 11px;
-        font-weight: 700;
+        font-weight: 800;
         color: #0D9488;
+        background: #CCFBF1;
+        padding: 4px 10px;
+        border-radius: 999px;
         text-transform: uppercase;
         letter-spacing: 0.08em;
-        margin-bottom: 6px;
+        margin-bottom: 12px;
+    }
+    .stage-tag.coral {
+        color: #C2410C;
+        background: #FFEDD5;
+    }
+    .stage-tag.navy {
+        color: #0F172A;
+        background: #E2E8F0;
+    }
+    .stage-tag.sky {
+        color: #0369A1;
+        background: #E0F2FE;
     }
     .stage-name {
-        font-size: 16px;
-        font-weight: 700;
+        font-size: 20px;
+        font-weight: 800;
         color: #0F172A;
-        margin-bottom: 6px;
+        margin-bottom: 8px;
     }
     .stage-text {
-        font-size: 13px;
-        color: #64748B;
-        line-height: 1.45;
+        font-size: 14px;
+        color: #475569;
+        line-height: 1.55;
     }
 
     /* Buttons */
@@ -316,23 +350,24 @@ st.markdown(
         background-color: #0D9488;
         color: #FFFFFF;
         border: none;
-        border-radius: 9px;
-        padding: 8px 18px;
-        font-weight: 600;
-        font-size: 13px;
+        border-radius: 10px;
+        padding: 10px 20px;
+        font-weight: 700;
+        font-size: 14px;
         transition: all 0.15s ease;
     }
     div.stButton > button:hover {
         background-color: #0F766E;
         color: #FFFFFF;
-        box-shadow: 0 4px 10px rgba(13, 148, 136, 0.25);
+        box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
     }
     div.stDownloadButton > button {
         background-color: #0F172A;
         color: #FFFFFF;
         border: none;
-        border-radius: 9px;
-        font-weight: 600;
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 14px;
     }
     div.stDownloadButton > button:hover {
         background-color: #1E293B;
@@ -543,7 +578,7 @@ if mode == "admin":
         """
         <div class="hero-banner" style="max-width:520px; margin: 50px auto; flex-direction:column; text-align:center;">
             <div class="hero-pill">Executive Workspace</div>
-            <div class="hero-headline" style="font-size:28px;">ResearchFlow AI</div>
+            <div class="hero-headline" style="font-size:32px;">ResearchFlow AI</div>
             <p class="hero-copy">Sign in to manage research briefs, live questionnaires, and visual analytics.</p>
         </div>
         """,
@@ -592,10 +627,10 @@ if mode == "admin":
     st.markdown(
         f"""
         <div class="status-box">
-            <div style="font-size:12px; font-weight:700; color:#FFFFFF; margin-bottom:6px;">
+            <div style="font-size:13px; font-weight:700; color:#FFFFFF; margin-bottom:6px;">
                 <span class="status-dot"></span>Live Sync Active
             </div>
-            <div style="font-size:12px; color:#94A3B8; line-height:1.45;">
+            <div style="font-size:12px; color:#94A3B8; line-height:1.55;">
                 Active Study: <b style="color:#E2E8F0;">Survey #{survey_id}</b><br>
                 Questions Loaded: <b style="color:#5EEAD4;">{len(active_questions)}</b><br>
                 Cache Window: 60s
@@ -618,7 +653,7 @@ if mode == "admin":
       st.rerun()
 
   # =========================================================
-  # PAGE 1: OVERVIEW (Executive Infographics + Pipeline)
+  # PAGE 1: OVERVIEW (Spacious Layout + All 4 Stage Cards)
   # =========================================================
   if selected_page == "Overview":
     try:
@@ -648,7 +683,7 @@ if mode == "admin":
         <div class="hero-banner">
             <div>
                 <div class="hero-pill">UrbanStyle Market Intelligence</div>
-                <div class="hero-headline">Turn raw responses into executive decisions.</div>
+                <div class="hero-headline">Turn raw responses into<br>executive decisions.</div>
                 <p class="hero-copy">
                     Design AI-powered surveys, distribute live public links synced to Google Sheets,
                     and transform findings into visual dashboards and board-ready reports.
@@ -667,7 +702,7 @@ if mode == "admin":
     st.markdown(
         f"""
         <div class="pipeline-wrap">
-            <div style="font-size:13px; font-weight:700; color:#0F172A; margin-bottom:16px; text-transform:uppercase; letter-spacing:0.06em;">
+            <div style="font-size:13px; font-weight:800; color:#0F172A; margin-bottom:20px; text-transform:uppercase; letter-spacing:0.08em;">
                 Research-to-Insight Pipeline
             </div>
             <div class="pipe-step">
@@ -701,7 +736,7 @@ if mode == "admin":
     )
 
     # KPI Strip
-    k1, k2, k3, k4 = st.columns(4)
+    k1, k2, k3, k4 = st.columns(4, gap="large")
     k1.markdown(
         f'<div class="kpi-card"><div class="kpi-lbl">Responses</div><div class="kpi-val">{total_n}</div><div class="kpi-note">Live Google Sheet</div></div>',
         unsafe_allow_html=True,
@@ -719,63 +754,96 @@ if mode == "admin":
         unsafe_allow_html=True,
     )
 
-    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown(
+        '<div class="section-label">Explore Your Workspace</div>',
+        unsafe_allow_html=True,
+    )
 
-    # Live Mini-Infographic Charts on Overview
-    inf_l, inf_r = st.columns([1.15, 1])
-    with inf_l:
-      st.subheader("Completion Gauge")
-      fig_gauge = go.Figure(
-          go.Indicator(
-              mode="gauge+number",
-              value=completeness_ov if total_n > 0 else 100,
-              number={"suffix": "%", "font": {"color": "#0F172A"}},
-              title={
-                  "text": (
-                      "Response Completeness"
-                      if total_n > 0
-                      else "System Readiness"
-                  ),
-                  "font": {"size": 14, "color": "#475569"},
-              },
-              gauge={
-                  "axis": {"range": [0, 100], "tickcolor": "#CBD5E1"},
-                  "bar": {"color": "#0D9488"},
-                  "bgcolor": "#F1F5F9",
-                  "steps": [
-                      {"range": [0, 50], "color": "#FFE4E6"},
-                      {"range": [50, 80], "color": "#FEF3C7"},
-                      {"range": [80, 100], "color": "#CCFBF1"},
-                  ],
-              },
-          )
+    # Row 1: Stage 01 & Stage 02
+    r1_a, r1_b = st.columns(2, gap="large")
+    with r1_a:
+      st.markdown(
+          '<div class="stage-card"><div class="stage-tag">Stage 01</div><div class="stage-name">AI Brief Studio</div><div class="stage-text">Generate structured surveys with Gemini from any research brief, or load the UrbanStyle template instantly.</div></div>',
+          unsafe_allow_html=True,
       )
-      fig_gauge.update_layout(
-          height=260,
-          margin=dict(l=20, r=20, t=40, b=10),
-          paper_bgcolor="white",
-      )
-      st.plotly_chart(fig_gauge, use_container_width=True)
+      if st.button("Open Brief Studio →", key="qa_1", use_container_width=True):
+        st.session_state.nav_page = "AI Brief Studio"
+        st.rerun()
 
-    with inf_r:
-      st.subheader("Quick Actions")
-      c_a, c_b = st.columns(2)
-      with c_a:
-        st.markdown(
-            '<div class="stage-card"><div class="stage-tag">Stage 01</div><div class="stage-name">AI Brief Studio</div><div class="stage-text">Generate surveys with Gemini or load UrbanStyle instantly.</div></div>',
-            unsafe_allow_html=True,
+    with r1_b:
+      st.markdown(
+          '<div class="stage-card"><div class="stage-tag sky">Stage 02</div><div class="stage-name">Survey & Link</div><div class="stage-text">Preview live questions with skip logic, upload saved JSON files, and copy your public share URL.</div></div>',
+          unsafe_allow_html=True,
+      )
+      if st.button("Open Survey Link →", key="qa_2", use_container_width=True):
+        st.session_state.nav_page = "Survey & Link"
+        st.rerun()
+
+    st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
+
+    # Row 2: Stage 03 & Stage 04
+    r2_a, r2_b = st.columns(2, gap="large")
+    with r2_a:
+      st.markdown(
+          '<div class="stage-card"><div class="stage-tag navy">Stage 03</div><div class="stage-name">Data Analytics</div><div class="stage-text">Explore interactive bar charts, donut distributions, frequency tables, and cross-tabulation insights.</div></div>',
+          unsafe_allow_html=True,
+      )
+      if st.button(
+          "Open Data Analytics →", key="qa_3", use_container_width=True
+      ):
+        st.session_state.nav_page = "Data Analytics"
+        st.rerun()
+
+    with r2_b:
+      st.markdown(
+          '<div class="stage-card"><div class="stage-tag coral">Stage 04</div><div class="stage-name">Executive Reports</div><div class="stage-text">View overall statistical summaries, generate AI executive insights, and download full Excel reports.</div></div>',
+          unsafe_allow_html=True,
+      )
+      if st.button("Open Reports →", key="qa_4", use_container_width=True):
+        st.session_state.nav_page = "Executive Reports"
+        st.rerun()
+
+    st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
+
+    # Completion Gauge Below
+    st.markdown(
+        '<div class="section-label">System & Data Readiness</div>',
+        unsafe_allow_html=True,
+    )
+    fig_gauge = go.Figure(
+        go.Indicator(
+            mode="gauge+number",
+            value=completeness_ov if total_n > 0 else 100,
+            number={
+                "suffix": "%",
+                "font": {"color": "#0F172A", "size": 46},
+            },
+            title={
+                "text": (
+                    "Response Completeness"
+                    if total_n > 0
+                    else "System Readiness"
+                ),
+                "font": {"size": 16, "color": "#475569"},
+            },
+            gauge={
+                "axis": {"range": [0, 100], "tickcolor": "#CBD5E1"},
+                "bar": {"color": "#0D9488"},
+                "bgcolor": "#F1F5F9",
+                "steps": [
+                    {"range": [0, 50], "color": "#FFE4E6"},
+                    {"range": [50, 80], "color": "#FEF3C7"},
+                    {"range": [80, 100], "color": "#CCFBF1"},
+                ],
+            },
         )
-        if st.button("Open Brief Studio →", key="qa_1"):
-          st.session_state.nav_page = "AI Brief Studio"
-          st.rerun()
-      with c_b:
-        st.markdown(
-            '<div class="stage-card"><div class="stage-tag">Stage 02</div><div class="stage-name">Survey & Link</div><div class="stage-text">Preview live questions and copy your public share URL.</div></div>',
-            unsafe_allow_html=True,
-        )
-        if st.button("Open Survey Link →", key="qa_2"):
-          st.session_state.nav_page = "Survey & Link"
-          st.rerun()
+    )
+    fig_gauge.update_layout(
+        height=270,
+        margin=dict(l=30, r=30, t=40, b=10),
+        paper_bgcolor="white",
+    )
+    st.plotly_chart(fig_gauge, use_container_width=True)
 
   # =========================================================
   # PAGE 2: AI BRIEF STUDIO
@@ -795,7 +863,7 @@ if mode == "admin":
             "Example: Understand online cart abandonment, sizing concerns, and"
             " shipping incentives among UrbanStyle shoppers."
         ),
-        height=130,
+        height=140,
     )
 
     btn1, btn2 = st.columns([1, 1])
@@ -951,7 +1019,7 @@ if mode == "admin":
       ct = pd.DataFrame()
 
       if selected_page == "Data Analytics":
-        m1, m2, m3, m4 = st.columns(4)
+        m1, m2, m3, m4 = st.columns(4, gap="large")
         m1.markdown(
             f'<div class="kpi-card"><div class="kpi-lbl">Total Responses</div><div class="kpi-val">{total_resp}</div></div>',
             unsafe_allow_html=True,
