@@ -89,16 +89,16 @@ URBANSTYLE_TEMPLATE = [
 ]
 
 
-# --- Save & Load Active Survey from Google Sheets (with 60s caching) ---
+# --- Save & Load Active Survey from Google Sheets (with 60s caching & strip fix) ---
 def save_active_questions(sid, questions_list):
   try:
     df_s = conn.read(worksheet="Active_Survey", ttl=60)
-    df_s = df_s[df_s["Survey_ID"].astype(str) != str(sid)]
+    df_s = df_s[df_s["Survey_ID"].astype(str).str.strip() != str(sid).strip()]
   except Exception:
     df_s = pd.DataFrame(columns=["Survey_ID", "Questions_JSON"])
 
   new_row = pd.DataFrame([{
-      "Survey_ID": str(sid),
+      "Survey_ID": str(sid).strip(),
       "Questions_JSON": json.dumps(questions_list),
   }])
   updated = pd.concat([df_s, new_row], ignore_index=True)
@@ -109,7 +109,7 @@ def save_active_questions(sid, questions_list):
 def load_active_questions(sid):
   try:
     df_s = conn.read(worksheet="Active_Survey", ttl=60)
-    match = df_s[df_s["Survey_ID"].astype(str) == str(sid)]
+    match = df_s[df_s["Survey_ID"].astype(str).str.strip() == str(sid).strip()]
     if not match.empty:
       return json.loads(match.iloc[-1]["Questions_JSON"])
   except Exception:
