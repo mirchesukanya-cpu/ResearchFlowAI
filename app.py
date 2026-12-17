@@ -7,7 +7,239 @@ import plotly.express as px
 import streamlit as st
 from streamlit_gsheets import GSheetsConnection
 
-st.set_page_config(page_title="ResearchFlow AI", page_icon="📊", layout="wide")
+st.set_page_config(
+    page_title="ResearchFlow AI",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# --- Custom SaaS Styling (Soft Plum & Lavender Theme) ---
+st.markdown(
+    """
+<style>
+    /* Global Background & Font */
+    .stApp {
+        background-color: #fafafa;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    /* Hide default Streamlit header chrome */
+    header[data-testid="stHeader"] {
+        background: transparent;
+    }
+    /* Sidebar Styling */
+    section[data-testid="stSidebar"] {
+        background-color: #ffffff;
+        border-right: 1px solid #eee6ef;
+    }
+    .brand-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 18px;
+        padding-top: 6px;
+    }
+    .brand-badge {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f3e5f5, #e8eaf6);
+        color: #9b3388;
+        font-weight: 800;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .brand-text {
+        font-size: 18px;
+        font-weight: 700;
+        color: #1f2937;
+    }
+    .brand-text span {
+        color: #9b3388;
+    }
+    .sidebar-label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: #9ca3af;
+        text-transform: uppercase;
+        margin: 12px 0 6px 4px;
+    }
+    .pro-card {
+        background: linear-gradient(135deg, #faf2f9, #f3f1fb);
+        border: 1px solid #ecd9ea;
+        border-radius: 12px;
+        padding: 14px;
+        margin-top: 24px;
+    }
+    .pro-card-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #374151;
+        margin-bottom: 4px;
+    }
+    .pro-card-sub {
+        font-size: 12px;
+        color: #6b7280;
+        line-height: 1.4;
+    }
+    /* Radio buttons as clean sidebar nav */
+    div[data-testid="stSidebar"] .stRadio > div {
+        gap: 4px;
+    }
+    div[data-testid="stSidebar"] .stRadio label {
+        padding: 8px 12px;
+        border-radius: 10px;
+        transition: all 0.15s ease;
+        cursor: pointer;
+    }
+    div[data-testid="stSidebar"] .stRadio label:hover {
+        background-color: #f8eff7;
+    }
+    /* Breadcrumb & Titles */
+    .breadcrumb {
+        font-size: 12px;
+        color: #9ca3af;
+        margin-bottom: 2px;
+    }
+    .page-title {
+        font-size: 26px;
+        font-weight: 700;
+        color: #111827;
+        margin: 0;
+    }
+    .page-sub {
+        font-size: 14px;
+        color: #6b7280;
+        margin-top: 2px;
+        margin-bottom: 20px;
+    }
+    /* Hero Banner */
+    .hero-card {
+        background: linear-gradient(120deg, #f8eaf6 0%, #f1eefb 60%, #edf0fb 100%);
+        border: 1px solid #ebddec;
+        border-radius: 18px;
+        padding: 40px 36px;
+        margin-bottom: 28px;
+    }
+    .hero-eyebrow {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: #9b3388;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+    }
+    .hero-title {
+        font-size: 36px;
+        font-weight: 800;
+        color: #1f1b2e;
+        line-height: 1.18;
+        margin: 0 0 12px 0;
+        max-width: 560px;
+    }
+    .hero-desc {
+        font-size: 14px;
+        color: #5b556b;
+        max-width: 480px;
+        margin-bottom: 20px;
+    }
+    /* Workflow Cards */
+    .section-header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 8px 0 14px 0;
+    }
+    .section-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #111827;
+    }
+    .section-hint {
+        font-size: 12px;
+        color: #9ca3af;
+    }
+    .wf-card {
+        background: #ffffff;
+        border: 1px solid #ece7ef;
+        border-radius: 14px;
+        padding: 20px;
+        min-height: 165px;
+        box-shadow: 0 1px 3px rgba(17, 24, 39, 0.03);
+        transition: all 0.15s ease;
+    }
+    .wf-card:hover {
+        border-color: #d9b8d4;
+        box-shadow: 0 4px 12px rgba(155, 51, 136, 0.08);
+    }
+    .wf-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: #f8ebf6;
+        color: #9b3388;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        margin-bottom: 14px;
+    }
+    .wf-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: 6px;
+    }
+    .wf-desc {
+        font-size: 13px;
+        color: #6b7280;
+        line-height: 1.45;
+    }
+    /* Recent Projects Card */
+    .empty-projects {
+        background: #ffffff;
+        border: 1px dashed #ddd6e1;
+        border-radius: 14px;
+        padding: 36px 20px;
+        text-align: center;
+        color: #6b7280;
+    }
+    /* Primary Plum Buttons */
+    div.stButton > button[kind="primary"], div.stButton > button {
+        background-color: #9b3388;
+        color: #ffffff;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 18px;
+        font-weight: 600;
+        font-size: 14px;
+    }
+    div.stButton > button:hover {
+        background-color: #822871;
+        color: #ffffff;
+    }
+    /* Secondary Download Buttons */
+    div.stDownloadButton > button {
+        background-color: #ffffff;
+        color: #9b3388;
+        border: 1px solid #d9b8d4;
+        border-radius: 8px;
+        font-weight: 600;
+    }
+    /* Clean metric cards */
+    div[data-testid="stMetric"] {
+        background: #ffffff;
+        border: 1px solid #ece7ef;
+        border-radius: 12px;
+        padding: 14px 16px;
+    }
+</style>
+""",
+    unsafe_allow_html=True,
+)
 
 conn = st.connection("gsheets", type=GSheetsConnection)
 survey_id = st.query_params.get("survey_id", "1")
@@ -30,11 +262,7 @@ DEFAULT_QUESTIONS = [
         "id": "Q2",
         "text": "In the past 3 months, have you ever added items to your cart on UrbanStyle but left the site without placing the order?",
         "type": "radio",
-        "options": [
-            "Yes",
-            "No",
-            "I have not visited UrbanStyle",
-        ],
+        "options": ["Yes", "No", "I have not visited UrbanStyle"],
         "skip_logic": None,
     },
     {
@@ -84,7 +312,7 @@ DEFAULT_QUESTIONS = [
 URBANSTYLE_TEMPLATE = DEFAULT_QUESTIONS
 
 
-# --- Save & Load Active Survey from Google Sheets (with 60s caching & 1 vs 1.0 fix) ---
+# --- Save & Load Active Survey from Google Sheets (60s caching & 1 vs 1.0 fix) ---
 def save_active_questions(sid, questions_list):
   clean_sid = str(sid).strip()
   try:
@@ -128,10 +356,6 @@ def load_active_questions(sid):
   return DEFAULT_QUESTIONS
 
 
-# Always load the live survey from Google Sheets (cached for 60s)
-active_questions = load_active_questions(survey_id)
-
-
 def call_gemini_json(prompt):
   client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
   response = client.models.generate_content(
@@ -159,7 +383,6 @@ def call_gemini_text(prompt):
 
 def render_survey(questions):
   st.write("Thank you for participating in this research study.")
-
   answers = {"Survey_ID": str(survey_id)}
 
   for q in questions:
@@ -198,7 +421,8 @@ def render_survey(questions):
     st.success("Thank you! Your response has been saved permanently.")
 
 
-st.title("ResearchFlow AI")
+# Load live survey
+active_questions = load_active_questions(survey_id)
 
 if mode == "admin":
   admin_password = st.secrets.get("ADMIN_PASSWORD", "")
@@ -206,31 +430,204 @@ if mode == "admin":
     st.session_state.admin_authenticated = False
 
   if not st.session_state.admin_authenticated:
-    st.subheader("🔒 Admin Login")
-    pwd = st.text_input("Enter Admin Password:", type="password")
-    if st.button("Login"):
-      if admin_password and pwd == admin_password:
-        st.session_state.admin_authenticated = True
-        st.rerun()
-      else:
-        st.error("Incorrect password (or ADMIN_PASSWORD not set in Secrets).")
+    st.markdown(
+        """
+        <div class="hero-card" style="max-width:480px; margin: 60px auto;">
+            <div class="hero-eyebrow">ResearchFlow AI</div>
+            <div class="hero-title" style="font-size:28px;">🔒 Admin Workspace</div>
+            <div class="hero-desc">Sign in to manage research briefs, questionnaires, and live reports.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    c_left, c_mid, c_right = st.columns([1, 1.2, 1])
+    with c_mid:
+      pwd = st.text_input("Enter Admin Password:", type="password")
+      if st.button("Login to Workspace"):
+        if admin_password and pwd == admin_password:
+          st.session_state.admin_authenticated = True
+          st.rerun()
+        else:
+          st.error("Incorrect password (or ADMIN_PASSWORD not set in Secrets).")
     st.stop()
 
-  tab1, tab2, tab3 = st.tabs([
-      "🤖 AI Questionnaire Generator",
-      f"📝 Survey Preview & Link (#{survey_id})",
-      "📊 Statistical Report & Insights",
-  ])
+  # --- Sidebar Navigation ---
+  nav_options = [
+      "Overview",
+      "Research brief",
+      "Questionnaire",
+      "Data analysis",
+      "Reports",
+  ]
+  if "nav_page" not in st.session_state:
+    st.session_state.nav_page = "Overview"
 
-  with tab1:
-    st.subheader("Generate a Questionnaire from Your Research Brief")
+  with st.sidebar:
+    st.markdown(
+        """
+        <div class="brand-row">
+            <div class="brand-badge">R</div>
+            <div class="brand-text">Research <span>AI</span></div>
+        </div>
+        <div class="sidebar-label">Workspace</div>
+        """,
+        unsafe_allow_html=True,
+    )
+    selected_page = st.radio(
+        "Navigation",
+        nav_options,
+        index=nav_options.index(st.session_state.nav_page),
+        label_visibility="collapsed",
+    )
+    st.session_state.nav_page = selected_page
+
+    st.markdown(
+        f"""
+        <div class="pro-card">
+            <div class="pro-card-title">ResearchFlow AI Pro</div>
+            <div class="pro-card-sub">Active Project: <b>Survey #{survey_id}</b><br>Synced with Google Sheets.</div>
+        </div>
+        <div style="font-size:11px; color:#9ca3af; margin-top:12px; padding-left:4px;">Individual workspace</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+  # --- Top Header Bar ---
+  h_left, h_right = st.columns([4, 1])
+  with h_left:
+    st.markdown(
+        f'<div class="breadcrumb">Workspace / {selected_page}</div>',
+        unsafe_allow_html=True,
+    )
+  with h_right:
+    if st.button("+ New project"):
+      st.session_state.nav_page = "Research brief"
+      st.rerun()
+
+  # =========================================================
+  # PAGE 1: OVERVIEW (Matches Reference Screenshot)
+  # =========================================================
+  if selected_page == "Overview":
+    st.markdown(
+        """
+        <div class="page-title">Welcome to ResearchFlow AI</div>
+        <div class="page-sub">Your AI-powered market research workspace.</div>
+
+        <div class="hero-card">
+            <div class="hero-eyebrow">Your research, simplified</div>
+            <div class="hero-title">From research brief to powerful insights.</div>
+            <div class="hero-desc">
+                Create surveys, understand your data, and turn findings into beautiful reports — all in one place.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    if st.button("Start a project →"):
+      st.session_state.nav_page = "Research brief"
+      st.rerun()
+
+    st.markdown(
+        """
+        <div class="section-header-row" style="margin-top:26px;">
+            <div class="section-title">Your research workflow</div>
+            <div class="section-hint">Four simple stages</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    w1, w2, w3, w4 = st.columns(4)
+    stages = [
+        (
+            w1,
+            "✦",
+            "Brief",
+            "Turn your research brief into a clear AI questionnaire.",
+            "Research brief",
+        ),
+        (
+            w2,
+            "☰",
+            "Collect",
+            "Preview surveys, share public links, and collect responses.",
+            "Questionnaire",
+        ),
+        (
+            w3,
+            "📊",
+            "Analyze",
+            "Explore charts, frequency tables, and cross-tab insights.",
+            "Data analysis",
+        ),
+        (
+            w4,
+            "📑",
+            "Report",
+            "Generate AI executive summaries and download Excel reports.",
+            "Reports",
+        ),
+    ]
+    for col, icon, title, desc, target in stages:
+      with col:
+        st.markdown(
+            f"""
+            <div class="wf-card">
+                <div class="wf-icon">{icon}</div>
+                <div class="wf-title">{title}</div>
+                <div class="wf-desc">{desc}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button(f"Explore {title} →", key=f"wf_{title}"):
+          st.session_state.nav_page = target
+          st.rerun()
+
+    st.markdown(
+        '<div class="section-title" style="margin:26px 0 12px 0;">Recent projects</div>',
+        unsafe_allow_html=True,
+    )
+    try:
+      df_overview = conn.read(ttl=30)
+      total_n = len(df_overview) if not df_overview.empty else 0
+    except Exception:
+      total_n = 0
+
+    if total_n > 0:
+      st.info(
+          f"**UrbanStyle Cart Abandonment Study (Survey #{survey_id})** —"
+          f" **{total_n}** responses collected so far."
+      )
+    else:
+      st.markdown(
+          """
+          <div class="empty-projects">
+              <div style="font-weight:700; color:#374151; margin-bottom:4px;">Your projects will appear here</div>
+              <div style="font-size:13px;">Create a project or collect your first response to see live metrics.</div>
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
+
+  # =========================================================
+  # PAGE 2: RESEARCH BRIEF (AI Questionnaire Generator)
+  # =========================================================
+  elif selected_page == "Research brief":
+    st.markdown(
+        """
+        <div class="page-title">AI Questionnaire Generator</div>
+        <div class="page-sub">Turn your research brief into a structured survey in seconds.</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     brief = st.text_area(
         "Paste your research problem, objectives, and target audience:",
         placeholder=(
-            "Example: Understand voice-based AI usage, satisfaction, and"
-            " barriers among Indian adults aged 18-45."
+            "Example: Understand online cart abandonment, sizing concerns, and"
+            " shipping incentives among UrbanStyle shoppers."
         ),
-        height=120,
+        height=130,
     )
 
     btn1, btn2 = st.columns([1, 1])
@@ -277,8 +674,8 @@ if mode == "admin":
           try:
             save_active_questions(survey_id, gq)
             st.success(
-                f"Survey #{survey_id} is now LIVE for everyone! Refresh the"
-                " public link to verify."
+                f"Survey #{survey_id} is now LIVE for everyone! Go to"
+                " 'Questionnaire' to verify."
             )
             st.rerun()
           except Exception as e:
@@ -293,8 +690,18 @@ if mode == "admin":
             mime="application/json",
         )
 
-  with tab2:
-    st.subheader("🔗 Public Survey Link (Share with respondents)")
+  # =========================================================
+  # PAGE 3: QUESTIONNAIRE (Preview & Public Link)
+  # =========================================================
+  elif selected_page == "Questionnaire":
+    st.markdown(
+        f"""
+        <div class="page-title">Questionnaire & Public Link (#{survey_id})</div>
+        <div class="page-sub">Share this public link with respondents or preview your live survey below.</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     public_url = f"https://researchflowai-f8pqbsuj748jmxqkzyzpk6.streamlit.app/?survey_id={survey_id}"
     st.code(public_url, language="text")
 
@@ -313,9 +720,26 @@ if mode == "admin":
         except Exception as e:
           st.error(f"Invalid JSON file: {e}")
 
+    st.divider()
     render_survey(active_questions)
 
-  with tab3:
+  # =========================================================
+  # PAGE 4 & 5: DATA ANALYSIS & REPORTS
+  # =========================================================
+  elif selected_page in ["Data analysis", "Reports"]:
+    page_heading = (
+        "Data Analysis & Insights"
+        if selected_page == "Data analysis"
+        else "Reports & AI Executive Summary"
+    )
+    st.markdown(
+        f"""
+        <div class="page-title">{page_heading}</div>
+        <div class="page-sub">Real-time statistical breakdown synced from Google Sheets.</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     try:
       df = conn.read(ttl=30)
     except Exception:
@@ -331,8 +755,6 @@ if mode == "admin":
           df = df[df["Survey_ID"].astype(str) == selected_survey]
 
       cols = [c for c in df.columns if c != "Survey_ID"]
-
-      st.subheader("📌 Key Survey Metrics")
       total_resp = len(df)
       total_questions = len(cols)
       unique_surveys = (
@@ -346,152 +768,154 @@ if mode == "admin":
           else 0
       )
 
-      m1, m2, m3, m4 = st.columns(4)
-      m1.metric("👥 Total Responses", total_resp)
-      m2.metric("✅ Data Completeness", f"{completeness}%")
-      m3.metric("📋 Active Surveys", unique_surveys)
-      m4.metric("❓ Questions Analyzed", total_questions)
-
-      st.divider()
-
-      st.subheader("📈 Visual Breakdown & Frequency Tables")
       summary_rows = []
-
       for col in cols:
         counts = df[col].fillna("No Answer").value_counts().reset_index()
         counts.columns = ["Response", "Count (n)"]
         counts["Percentage (%)"] = (
             counts["Count (n)"] / total_resp * 100
         ).round(1)
-
-        top_answer = counts.iloc[0]["Response"]
-        top_pct = counts.iloc[0]["Percentage (%)"]
         summary_rows.append({
             "Question": col,
-            "Top Answer (Mode)": top_answer,
-            "Top Answer %": f"{top_pct}%",
+            "Top Answer (Mode)": counts.iloc[0]["Response"],
+            "Top Answer %": f"{counts.iloc[0]['Percentage (%)']}%",
             "Unique Options": len(counts),
             "Total Answered (n)": int(df[col].notna().sum()),
         })
-
-        with st.expander(
-            f"📊 {col}  —  Top Answer: {top_answer} ({top_pct}%)", expanded=True
-        ):
-          g1, g2 = st.columns([1.2, 1])
-          with g1:
-            fig_bar = px.bar(
-                counts,
-                x="Response",
-                y="Percentage (%)",
-                text="Percentage (%)",
-                title=f"{col} (%)",
-                color="Response",
-            )
-            fig_bar.update_traces(texttemplate="%{text}%", textposition="outside")
-            fig_bar.update_layout(showlegend=False, height=320)
-            st.plotly_chart(fig_bar, use_container_width=True)
-          with g2:
-            if len(counts) <= 6:
-              fig_pie = px.pie(
-                  counts,
-                  names="Response",
-                  values="Count (n)",
-                  hole=0.4,
-                  title="Distribution (n)",
-              )
-              fig_pie.update_layout(height=320)
-              st.plotly_chart(fig_pie, use_container_width=True)
-            st.dataframe(counts, use_container_width=True, hide_index=True)
-
-      st.subheader("📋 Overall Statistical Summary Table")
       summary_df = pd.DataFrame(summary_rows)
-      st.dataframe(summary_df, use_container_width=True, hide_index=True)
-
-      st.divider()
 
       ct = pd.DataFrame()
-      if len(cols) >= 2:
-        st.subheader("🔀 Cross-Tabulation Analysis (%)")
-        c1, c2 = st.columns(2)
-        row_var = c1.selectbox("Rows (Segment by):", cols, index=0)
-        col_var = c2.selectbox("Columns (Compare):", cols, index=1)
 
-        ct = (
-            pd.crosstab(df[row_var], df[col_var], normalize="index") * 100
-        ).round(1)
-        ct_count = pd.crosstab(df[row_var], df[col_var])
+      if selected_page == "Data analysis":
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("👥 Total Responses", total_resp)
+        m2.metric("✅ Data Completeness", f"{completeness}%")
+        m3.metric("📋 Active Surveys", unique_surveys)
+        m4.metric("❓ Questions Analyzed", total_questions)
 
-        st.write("**Percentage Breakdown (%)**")
-        st.dataframe(ct, use_container_width=True)
+        st.divider()
+        st.subheader("📈 Visual Breakdown & Frequency Tables")
 
-        fig_ct = px.bar(
-            ct.reset_index().melt(
-                id_vars=row_var, var_name=col_var, value_name="Percentage (%)"
-            ),
-            x=row_var,
-            y="Percentage (%)",
-            color=col_var,
-            barmode="group",
-            title=f"{col_var} by {row_var} (%)",
-        )
-        st.plotly_chart(fig_ct, use_container_width=True)
+        for col in cols:
+          counts = df[col].fillna("No Answer").value_counts().reset_index()
+          counts.columns = ["Response", "Count (n)"]
+          counts["Percentage (%)"] = (
+              counts["Count (n)"] / total_resp * 100
+          ).round(1)
+          top_answer = counts.iloc[0]["Response"]
+          top_pct = counts.iloc[0]["Percentage (%)"]
 
-        with st.expander("View Raw Cross-tab Counts (n)"):
-          st.dataframe(ct_count, use_container_width=True)
-
-      st.divider()
-
-      st.subheader("🤖 AI Executive Summary & Insights")
-      if st.button("✨ Generate AI Analysis Summary"):
-        if "GEMINI_API_KEY" not in st.secrets:
-          st.error("Please add GEMINI_API_KEY in Streamlit Secrets.")
-        else:
-          with st.spinner("Analyzing survey data..."):
-            try:
-              stats_text = summary_df.to_string(index=False)
-              ct_text = (
-                  ct.to_string() if not ct.empty else "No cross-tab selected."
+          with st.expander(
+              f"📊 {col}  —  Top Answer: {top_answer} ({top_pct}%)",
+              expanded=True,
+          ):
+            g1, g2 = st.columns([1.2, 1])
+            with g1:
+              fig_bar = px.bar(
+                  counts,
+                  x="Response",
+                  y="Percentage (%)",
+                  text="Percentage (%)",
+                  title=f"{col} (%)",
+                  color="Response",
+                  color_discrete_sequence=px.colors.qualitative.Prism,
               )
-              prompt = f"""
-              You are a senior market research analyst.
-              Write a clear, concise executive summary report for the following survey data (Total Responses: {total_resp}).
-              Include:
-              1. **Executive Overview** (2 sentences)
-              2. **Top Key Insights** (3–4 bullet points with exact numbers & %)
-              3. **Segment Highlights** (based on the cross-tab)
-              4. **Actionable Recommendations** (2–3 concise bullets)
+              fig_bar.update_traces(
+                  texttemplate="%{text}%", textposition="outside"
+              )
+              fig_bar.update_layout(showlegend=False, height=320)
+              st.plotly_chart(fig_bar, use_container_width=True)
+            with g2:
+              if len(counts) <= 6:
+                fig_pie = px.pie(
+                    counts,
+                    names="Response",
+                    values="Count (n)",
+                    hole=0.4,
+                    title="Distribution (n)",
+                    color_discrete_sequence=px.colors.qualitative.Prism,
+                )
+                fig_pie.update_layout(height=320)
+                st.plotly_chart(fig_pie, use_container_width=True)
+              st.dataframe(counts, use_container_width=True, hide_index=True)
 
-              Statistical Summary:
-              {stats_text}
+        if len(cols) >= 2:
+          st.divider()
+          st.subheader("🔀 Cross-Tabulation Analysis (%)")
+          c1, c2 = st.columns(2)
+          row_var = c1.selectbox("Rows (Segment by):", cols, index=0)
+          col_var = c2.selectbox("Columns (Compare):", cols, index=1)
 
-              Cross-tab (%):
-              {ct_text}
-              """
-              st.session_state.ai_summary = call_gemini_text(prompt)
-            except Exception as e:
-              st.error(f"Error generating summary: {e}")
+          ct = (
+              pd.crosstab(df[row_var], df[col_var], normalize="index") * 100
+          ).round(1)
+          ct_count = pd.crosstab(df[row_var], df[col_var])
 
-      if "ai_summary" in st.session_state:
-        st.info(st.session_state.ai_summary)
+          st.dataframe(ct, use_container_width=True)
+          fig_ct = px.bar(
+              ct.reset_index().melt(
+                  id_vars=row_var, var_name=col_var, value_name="Percentage (%)"
+              ),
+              x=row_var,
+              y="Percentage (%)",
+              color=col_var,
+              barmode="group",
+              title=f"{col_var} by {row_var} (%)",
+              color_discrete_sequence=px.colors.qualitative.Prism,
+          )
+          st.plotly_chart(fig_ct, use_container_width=True)
+          with st.expander("View Raw Cross-tab Counts (n)"):
+            st.dataframe(ct_count, use_container_width=True)
 
-      st.divider()
+      # Reports view (and summary download)
+      if selected_page == "Reports":
+        st.subheader("📋 Overall Statistical Summary Table")
+        st.dataframe(summary_df, use_container_width=True, hide_index=True)
 
-      with st.expander("🗂️ View Raw Survey Data"):
-        st.dataframe(df, use_container_width=True)
+        st.divider()
+        st.subheader("🤖 AI Executive Summary & Insights")
+        if st.button("✨ Generate AI Analysis Summary"):
+          if "GEMINI_API_KEY" not in st.secrets:
+            st.error("Please add GEMINI_API_KEY in Streamlit Secrets.")
+          else:
+            with st.spinner("Analyzing survey data..."):
+              try:
+                stats_text = summary_df.to_string(index=False)
+                prompt = f"""
+                You are a senior market research analyst.
+                Write a clear, concise executive summary report for the following survey data (Total Responses: {total_resp}).
+                Include:
+                1. **Executive Overview** (2 sentences)
+                2. **Top Key Insights** (3–4 bullet points with exact numbers & %)
+                3. **Actionable Recommendations** (2–3 concise bullets)
 
-      buffer = io.BytesIO()
-      with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-        summary_df.to_excel(writer, sheet_name="Summary_Stats", index=False)
-        if not ct.empty:
-          ct.to_excel(writer, sheet_name="CrossTab_Pct")
-        df.to_excel(writer, sheet_name="Raw_Data", index=False)
+                Statistical Summary:
+                {stats_text}
+                """
+                st.session_state.ai_summary = call_gemini_text(prompt)
+              except Exception as e:
+                st.error(f"Error generating summary: {e}")
 
-      st.download_button(
-          label="📥 Download Full Excel Statistical Report",
-          data=buffer.getvalue(),
-          file_name="ResearchFlowAI_Statistical_Report.xlsx",
-          mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      )
+        if "ai_summary" in st.session_state:
+          st.info(st.session_state.ai_summary)
+
+        st.divider()
+        with st.expander("🗂️ View Raw Survey Data"):
+          st.dataframe(df, use_container_width=True)
+
+        buffer = io.BytesIO()
+        with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+          summary_df.to_excel(writer, sheet_name="Summary_Stats", index=False)
+          if not ct.empty:
+            ct.to_excel(writer, sheet_name="CrossTab_Pct")
+          df.to_excel(writer, sheet_name="Raw_Data", index=False)
+
+        st.download_button(
+            label="📥 Download Full Excel Statistical Report",
+            data=buffer.getvalue(),
+            file_name="ResearchFlowAI_Statistical_Report.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
     else:
       st.info(
           "No responses yet. Share your public survey link to start collecting"
@@ -499,4 +923,10 @@ if mode == "admin":
       )
 
 else:
+  # Public survey link — clean, distraction-free view
+  st.markdown(
+      '<div class="page-title" style="margin-bottom:8px;">ResearchFlow AI'
+      " Survey</div>",
+      unsafe_allow_html=True,
+  )
   render_survey(active_questions)
