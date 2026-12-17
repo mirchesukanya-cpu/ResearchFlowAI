@@ -89,10 +89,10 @@ URBANSTYLE_TEMPLATE = [
 ]
 
 
-# --- NEW: Save & Load Active Survey from Google Sheets ---
+# --- Save & Load Active Survey from Google Sheets (with 60s caching) ---
 def save_active_questions(sid, questions_list):
   try:
-    df_s = conn.read(worksheet="Active_Survey", ttl=0)
+    df_s = conn.read(worksheet="Active_Survey", ttl=60)
     df_s = df_s[df_s["Survey_ID"].astype(str) != str(sid)]
   except Exception:
     df_s = pd.DataFrame(columns=["Survey_ID", "Questions_JSON"])
@@ -103,11 +103,12 @@ def save_active_questions(sid, questions_list):
   }])
   updated = pd.concat([df_s, new_row], ignore_index=True)
   conn.update(worksheet="Active_Survey", data=updated)
+  st.cache_data.clear()
 
 
 def load_active_questions(sid):
   try:
-    df_s = conn.read(worksheet="Active_Survey", ttl=0)
+    df_s = conn.read(worksheet="Active_Survey", ttl=60)
     match = df_s[df_s["Survey_ID"].astype(str) == str(sid)]
     if not match.empty:
       return json.loads(match.iloc[-1]["Questions_JSON"])
@@ -116,7 +117,7 @@ def load_active_questions(sid):
   return DEFAULT_QUESTIONS
 
 
-# Always load the live survey from Google Sheets
+# Always load the live survey from Google Sheets (cached for 60s)
 active_questions = load_active_questions(survey_id)
 
 
@@ -175,13 +176,14 @@ def render_survey(questions):
 
   if st.button("Submit Survey"):
     try:
-      existing_data = conn.read(ttl=0)
+      existing_data = conn.read(ttl=30)
     except Exception:
       existing_data = pd.DataFrame()
 
     new_row = pd.DataFrame([answers])
     updated_df = pd.concat([existing_data, new_row], ignore_index=True)
     conn.update(data=updated_df)
+    st.cache_data.clear()
     st.success("Thank you! Your response has been saved permanently.")
 
 
@@ -304,7 +306,7 @@ if mode == "admin":
 
   with tab3:
     try:
-      df = conn.read(ttl=0)
+      df = conn.read(ttl=30)
     except Exception:
       df = pd.DataFrame()
 
