@@ -104,10 +104,10 @@ if mode == "admin":
 
   # Show full Admin interface once logged in
   tab1, tab2, tab3 = st.tabs([
-      f"📝 Survey Preview (#{survey_id})",
-      "🤖 AI Questionnaire Generator",
-      "📊 Statistical Report & Insights",
-  ])
+    "🤖 AI Questionnaire Generator",
+    f"📝 Survey Preview & Link (#{survey_id})",
+    "📊 Statistical Report & Insights",
+])
 
   with tab1:
     with st.expander("Admin: Load a Saved Questionnaire (JSON)"):
