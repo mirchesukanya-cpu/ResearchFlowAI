@@ -143,6 +143,7 @@ if mode == "admin":
             response = client.models.generate_content(
                 model="gemini-3.8-flash",
                 contents=prompt,
+                config={"http_options": {"timeout": 30000}},
             )
             raw_text = (
                 response.text.strip()
@@ -221,3 +222,50 @@ if mode == "admin":
       unique_surveys = (
           df["Survey_ID"].nunique() if "Survey_ID" in df.columns else 1
       )
+      completeness = (
+          round(
+              (df[cols].notna().sum().sum() / (total_resp * len(cols))) * 100, 1
+          )
+          if total_resp > 0 and len(cols) > 0
+          else 0
+      )
+
+      m1, m2, m3, m4 = st.columns(4)
+      m1.metric("👥 Total Responses", total_resp)
+      m2.metric("✅ Data Completeness", f"{completeness}%")
+      m3.metric("📋 Active Surveys", unique_surveys)
+      m4.metric("❓ Questions Analyzed", total_questions)
+
+      st.divider()
+
+      # 2. QUESTION-BY-QUESTION VISUAL GRAPHS & STATS TABLE
+      st.subheader("📈 Visual Breakdown & Frequency Tables")
+      summary_rows = []
+
+      for col in cols:
+        counts = df[col].fillna("No Answer").value_counts().reset_index()
+        counts.columns = ["Response", "Count (n)"]
+        counts["Percentage (%)"] = (
+            counts["Count (n)"] / total_resp * 100
+        ).round(1)
+
+        top_answer = counts.iloc[0]["Response"]
+        top_pct = counts.iloc[0]["Percentage (%)"]
+        summary_rows.append({
+            "Question": col,
+            "Top Answer (Mode)": top_answer,
+            "Top Answer %": f"{top_pct}%",
+            "Unique Options": len(counts),
+            "Total Answered (n)": int(df[col].notna().sum()),
+        })
+
+        with st.expander(
+            f"📊 {col}  —  Top Answer: {top_answer} ({top_pct}%)", expanded=True
+        ):
+          g1, g2 = st.columns([1.2, 1])
+          with g1:
+            fig_bar = px.bar(
+                counts,
+                x="Response",
+                y="Percentage (%)",
+                text="
