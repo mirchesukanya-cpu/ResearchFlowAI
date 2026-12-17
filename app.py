@@ -15,90 +15,94 @@ mode = st.query_params.get("mode", "survey")
 
 DEFAULT_QUESTIONS = [
     {
-        "id": "Q1_Voice_AI",
-        "text": "Q1. Have you used voice-based AI?",
+        "id": "Q1",
+        "text": "How often do you typically purchase clothing or fashion accessories online?",
         "type": "radio",
-        "options": ["Yes", "No"],
+        "options": [
+            "Multiple times a week",
+            "2-3 times a month",
+            "Once a month",
+            "Once every 2-3 months",
+        ],
         "skip_logic": None,
     },
     {
-        "id": "Q2_Frequency",
-        "text": "Q2. How frequently do you use it?",
-        "type": "selectbox",
-        "options": ["Daily", "Weekly", "Monthly", "Rarely"],
-        "skip_logic": {"if": "Q1_Voice_AI", "equals": "Yes"},
-    },
-    {
-        "id": "Age",
-        "text": "Age Group:",
-        "type": "selectbox",
-        "options": ["18-24", "25-34", "35-44", "45+"],
-        "skip_logic": None,
-    },
-]
-
-URBANSTYLE_TEMPLATE = [
-    {
-        "id": "Q1_Frequency",
-        "text": "Q1. How often do you shop for clothing or accessories online?",
+        "id": "Q2",
+        "text": "In the past 3 months, have you ever added items to your cart on UrbanStyle but left the site without placing the order?",
         "type": "radio",
-        "options": ["Weekly", "2-3 times a month", "Once a month", "Rarely"],
+        "options": [
+            "Yes",
+            "No",
+            "I have not visited UrbanStyle",
+        ],
         "skip_logic": None,
     },
     {
-        "id": "Q2_Abandoned",
-        "text": "Q2. Have you left items in your UrbanStyle cart without buying in the last 3 months?",
-        "type": "radio",
-        "options": ["Yes", "No"],
-        "skip_logic": None,
-    },
-    {
-        "id": "Q3_Reason",
-        "text": "Q3. What were the main reasons you didn't complete the purchase?",
+        "id": "Q3",
+        "text": "What were the primary reasons you did not complete your purchase on UrbanStyle? (Select up to 3)",
         "type": "multiselect",
         "options": [
-            "High delivery fees",
-            "Sizing/fit doubts",
-            "Slow shipping",
-            "Payment issues",
-            "Found cheaper elsewhere",
-            "Just browsing",
+            "Unexpected delivery or shipping charges at checkout",
+            "Uncertainty about sizing, fit, or fabric quality",
+            "Estimated delivery time was too long",
+            "Prices were too high compared to platforms like Myntra or Ajio",
+            "Preferred payment method was unavailable or payment failed",
+            "Strict or unclear return/exchange policy",
+            "Just browsing or saving items for later",
         ],
-        "skip_logic": {"if": "Q2_Abandoned", "equals": "Yes"},
+        "skip_logic": {"if": "Q2", "equals": "Yes"},
     },
     {
-        "id": "Q4_Incentive",
-        "text": "Q4. Which offer would most encourage you to complete your order?",
-        "type": "selectbox",
+        "id": "Q4",
+        "text": "Compared to other online fashion retailers (such as Myntra or Ajio), how would you rate UrbanStyle on overall value and convenience?",
+        "type": "radio",
         "options": [
-            "Free shipping",
-            "10-15% cart discount",
-            "Faster 1-2 day delivery",
-            "Easy UPI / Pay Later",
-            "Try-at-home / easy returns",
+            "Much better",
+            "Somewhat better",
+            "About the same",
+            "Somewhat worse",
+            "Much worse",
+            "Never shopped at competitors",
         ],
         "skip_logic": None,
     },
     {
-        "id": "Q5_Age",
-        "text": "Q5. What is your age group?",
-        "type": "selectbox",
-        "options": ["18-24", "25-32", "33-40"],
+        "id": "Q5",
+        "text": "Which of the following incentives would most effectively encourage you to complete an order left in your shopping cart?",
+        "type": "radio",
+        "options": [
+            "Free shipping with no minimum spend requirement",
+            "An exclusive instant discount code (e.g., 10-15% off cart)",
+            "Guaranteed express/next-day delivery",
+            "A 'Try and Buy' option or doorstep sizing exchange",
+            "Real customer photos and detailed fit feedback on product pages",
+        ],
         "skip_logic": None,
     },
 ]
 
+URBANSTYLE_TEMPLATE = DEFAULT_QUESTIONS
 
-# --- Save & Load Active Survey from Google Sheets (with 60s caching & strip fix) ---
+
+# --- Save & Load Active Survey from Google Sheets (with 60s caching & 1 vs 1.0 fix) ---
 def save_active_questions(sid, questions_list):
+  clean_sid = str(sid).strip()
   try:
     df_s = conn.read(worksheet="Active_Survey", ttl=60)
-    df_s = df_s[df_s["Survey_ID"].astype(str).str.strip() != str(sid).strip()]
+    df_s["Survey_ID_Clean"] = (
+        df_s["Survey_ID"]
+        .astype(str)
+        .str.strip()
+        .str.replace(r"\.0$", "", regex=True)
+    )
+    df_s = df_s[df_s["Survey_ID_Clean"] != clean_sid].drop(
+        columns=["Survey_ID_Clean"]
+    )
   except Exception:
     df_s = pd.DataFrame(columns=["Survey_ID", "Questions_JSON"])
 
   new_row = pd.DataFrame([{
-      "Survey_ID": str(sid).strip(),
+      "Survey_ID": clean_sid,
       "Questions_JSON": json.dumps(questions_list),
   }])
   updated = pd.concat([df_s, new_row], ignore_index=True)
@@ -107,13 +111,20 @@ def save_active_questions(sid, questions_list):
 
 
 def load_active_questions(sid):
+  clean_sid = str(sid).strip()
   try:
     df_s = conn.read(worksheet="Active_Survey", ttl=60)
-    match = df_s[df_s["Survey_ID"].astype(str).str.strip() == str(sid).strip()]
+    df_s["Survey_ID_Clean"] = (
+        df_s["Survey_ID"]
+        .astype(str)
+        .str.strip()
+        .str.replace(r"\.0$", "", regex=True)
+    )
+    match = df_s[df_s["Survey_ID_Clean"] == clean_sid]
     if not match.empty:
       return json.loads(match.iloc[-1]["Questions_JSON"])
-  except Exception:
-    pass
+  except Exception as e:
+    st.warning(f"Using default UrbanStyle questions (Sheets note: {e})")
   return DEFAULT_QUESTIONS
 
 
