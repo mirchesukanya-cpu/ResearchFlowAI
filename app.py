@@ -138,7 +138,7 @@ if mode == "admin":
             response = client.models.generate_content(
                 model="gemini-3.8-flash",
                 contents=prompt,
-                config={"http_options": {"timeout": 30000}},
+                config={"http_options": {"timeout": 60000}},
             )
             raw_text = (
                 response.text.strip()
