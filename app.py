@@ -2,6 +2,7 @@ import io
 import json
 from google import genai
 import pandas as pd
+import plotly.express as px
 import streamlit as st
 from streamlit_gsheets import GSheetsConnection
 
@@ -91,7 +92,7 @@ if mode == "admin":
     st.session_state.admin_authenticated = False
 
   if not st.session_state.admin_authenticated:
-    st.subheader("Admin Login")
+    st.subheader("🔒 Admin Login")
     pwd = st.text_input("Enter Admin Password:", type="password")
     if st.button("Login"):
       if admin_password and pwd == admin_password:
@@ -105,7 +106,7 @@ if mode == "admin":
   tab1, tab2, tab3 = st.tabs([
       f"📝 Survey Preview (#{survey_id})",
       "🤖 AI Questionnaire Generator",
-      "📊 Results & Cross-tabs",
+      "📊 Statistical Report & Insights",
   ])
 
   with tab1:
@@ -186,6 +187,7 @@ if mode == "admin":
             mime="application/json",
         )
 
+  # ================= TAB 3: FULL STATISTICAL REPORT =================
   with tab3:
     try:
       df = conn.read(ttl=0)
@@ -193,33 +195,181 @@ if mode == "admin":
       df = pd.DataFrame()
 
     if not df.empty:
-      st.subheader("1. Raw Survey Data")
-      st.dataframe(df)
+      # Optional filter by Survey_ID
+      if "Survey_ID" in df.columns:
+        survey_options = ["All Surveys"] + sorted(
+            df["Survey_ID"].dropna().astype(str).unique().tolist()
+        )
+        selected_survey = st.selectbox("Filter by Survey ID:", survey_options)
+        if selected_survey != "All Surveys":
+          df = df[df["Survey_ID"].astype(str) == selected_survey]
 
       cols = [c for c in df.columns if c != "Survey_ID"]
+
+      # 1. KPI METRIC CARDS WITH ICONS
+      st.subheader("📌 Key Survey Metrics")
+      total_resp = len(df)
+      total_questions = len(cols)
+      unique_surveys = (
+          df["Survey_ID"].nunique() if "Survey_ID" in df.columns else 1
+      )
+      completeness = (
+          round((df[cols].notna().sum().sum() / (total_resp * len(cols))) * 100, 1)
+          if total_resp > 0 and len(cols) > 0
+          else 0
+      )
+
+      m1, m2, m3, m4 = st.columns(4)
+      m1.metric("👥 Total Responses", total_resp)
+      m2.metric("✅ Data Completeness", f"{completeness}%")
+      m3.metric("📋 Active Surveys", unique_surveys)
+      m4.metric("❓ Questions Analyzed", total_questions)
+
+      st.divider()
+
+      # 2. QUESTION-BY-QUESTION VISUAL GRAPHS & STATS TABLE
+      st.subheader("📈 Visual Breakdown & Frequency Tables")
+      summary_rows = []
+
+      for col in cols:
+        counts = df[col].fillna("No Answer").value_counts().reset_index()
+        counts.columns = ["Response", "Count (n)"]
+        counts["Percentage (%)"] = (
+            counts["Count (n)"] / total_resp * 100
+        ).round(1)
+
+        top_answer = counts.iloc[0]["Response"]
+        top_pct = counts.iloc[0]["Percentage (%)"]
+        summary_rows.append({
+            "Question": col,
+            "Top Answer (Mode)": top_answer,
+            "Top Answer %": f"{top_pct}%",
+            "Unique Options": len(counts),
+            "Total Answered (n)": int(df[col].notna().sum()),
+        })
+
+        with st.expander(f"📊 {col}  —  Top Answer: {top_answer} ({top_pct}%)", expanded=True):
+          g1, g2 = st.columns([1.2, 1])
+          with g1:
+            fig_bar = px.bar(
+                counts,
+                x="Response",
+                y="Percentage (%)",
+                text="Percentage (%)",
+                title=f"{col} (%)",
+                color="Response",
+            )
+            fig_bar.update_traces(texttemplate="%{text}%", textposition="outside")
+            fig_bar.update_layout(showlegend=False, height=320)
+            st.plotly_chart(fig_bar, use_container_width=True)
+          with g2:
+            if len(counts) <= 6:
+              fig_pie = px.pie(
+                  counts,
+                  names="Response",
+                  values="Count (n)",
+                  hole=0.4,
+                  title="Distribution (n)",
+              )
+              fig_pie.update_layout(height=320)
+              st.plotly_chart(fig_pie, use_container_width=True)
+            st.dataframe(counts, use_container_width=True, hide_index=True)
+
+      st.subheader("📋 Overall Statistical Summary Table")
+      summary_df = pd.DataFrame(summary_rows)
+      st.dataframe(summary_df, use_container_width=True, hide_index=True)
+
+      st.divider()
+
+      # 3. DYNAMIC CROSS-TABULATION + GROUPED CHART
+      ct = pd.DataFrame()
       if len(cols) >= 2:
-        st.subheader("2. Dynamic Cross-tab (%)")
+        st.subheader("🔀 Cross-Tabulation Analysis (%)")
         c1, c2 = st.columns(2)
-        row_var = c1.selectbox("Rows:", cols, index=0)
-        col_var = c2.selectbox("Columns:", cols, index=1)
+        row_var = c1.selectbox("Rows (Segment by):", cols, index=0)
+        col_var = c2.selectbox("Columns (Compare):", cols, index=1)
+
         ct = (
             pd.crosstab(df[row_var], df[col_var], normalize="index") * 100
         ).round(1)
-        st.dataframe(ct)
+        ct_count = pd.crosstab(df[row_var], df[col_var])
 
-        buffer = io.BytesIO()
-        with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-          df.to_excel(writer, sheet_name="Raw_Data", index=False)
-          ct.to_excel(writer, sheet_name="CrossTab_Pct")
+        st.write("**Percentage Breakdown (%)**")
+        st.dataframe(ct, use_container_width=True)
 
-        st.download_button(
-            label="Download Full Excel Report (Cross-tabs)",
-            data=buffer.getvalue(),
-            file_name=f"ResearchFlowAI_Report_Survey_{survey_id}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        fig_ct = px.bar(
+            ct.reset_index().melt(id_vars=row_var, var_name=col_var, value_name="Percentage (%)"),
+            x=row_var,
+            y="Percentage (%)",
+            color=col_var,
+            barmode="group",
+            title=f"{col_var} by {row_var} (%)",
         )
+        st.plotly_chart(fig_ct, use_container_width=True)
+
+        with st.expander("View Raw Cross-tab Counts (n)"):
+          st.dataframe(ct_count, use_container_width=True)
+
+      st.divider()
+
+      # 4. AI-GENERATED ANALYSIS SUMMARY & INSIGHTS
+      st.subheader("🤖 AI Executive Summary & Insights")
+      if st.button("✨ Generate AI Analysis Summary"):
+        if "GEMINI_API_KEY" not in st.secrets:
+          st.error("Please add GEMINI_API_KEY in Streamlit Secrets.")
+        else:
+          with st.spinner("Analyzing survey data..."):
+            try:
+              client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+              stats_text = summary_df.to_string(index=False)
+              ct_text = ct.to_string() if not ct.empty else "No cross-tab selected."
+              prompt = f"""
+              You are a senior market research analyst.
+              Write a clear, concise executive summary report for the following survey data (Total Responses: {total_resp}).
+              Include:
+              1. **Executive Overview** (2 sentences)
+              2. **Top Key Insights** (3–4 bullet points with exact numbers & %)
+              3. **Segment Highlights** (based on the cross-tab)
+              4. **Actionable Recommendations** (2–3 concise bullets)
+
+              Statistical Summary:
+              {stats_text}
+
+              Cross-tab (%):
+              {ct_text}
+              """
+              res = client.models.generate_content(
+                  model="gemini-3.8-flash",
+                  contents=prompt,
+              )
+              st.session_state.ai_summary = res.text
+            except Exception as e:
+              st.error(f"Error generating summary: {e}")
+
+      if "ai_summary" in st.session_state:
+        st.info(st.session_state.ai_summary)
+
+      st.divider()
+
+      # 5. RAW DATA & MULTI-SHEET EXCEL EXPORT
+      with st.expander("🗂️ View Raw Survey Data"):
+        st.dataframe(df, use_container_width=True)
+
+      buffer = io.BytesIO()
+      with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        summary_df.to_excel(writer, sheet_name="Summary_Stats", index=False)
+        if not ct.empty:
+          ct.to_excel(writer, sheet_name="CrossTab_Pct")
+        df.to_excel(writer, sheet_name="Raw_Data", index=False)
+
+      st.download_button(
+          label="📥 Download Full Excel Statistical Report",
+          data=buffer.getvalue(),
+          file_name=f"ResearchFlowAI_Statistical_Report.xlsx",
+          mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      )
     else:
-      st.info("No responses yet.")
+      st.info("No responses yet. Share your public survey link to start collecting data!")
 
 # ================= PUBLIC RESPONDENT VIEW (DEFAULT) =================
 else:
