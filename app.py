@@ -88,8 +88,36 @@ URBANSTYLE_TEMPLATE = [
     },
 ]
 
-if "active_questions" not in st.session_state:
-  st.session_state.active_questions = DEFAULT_QUESTIONS
+
+# --- NEW: Save & Load Active Survey from Google Sheets ---
+def save_active_questions(sid, questions_list):
+  try:
+    df_s = conn.read(worksheet="Active_Survey", ttl=0)
+    df_s = df_s[df_s["Survey_ID"].astype(str) != str(sid)]
+  except Exception:
+    df_s = pd.DataFrame(columns=["Survey_ID", "Questions_JSON"])
+
+  new_row = pd.DataFrame([{
+      "Survey_ID": str(sid),
+      "Questions_JSON": json.dumps(questions_list),
+  }])
+  updated = pd.concat([df_s, new_row], ignore_index=True)
+  conn.update(worksheet="Active_Survey", data=updated)
+
+
+def load_active_questions(sid):
+  try:
+    df_s = conn.read(worksheet="Active_Survey", ttl=0)
+    match = df_s[df_s["Survey_ID"].astype(str) == str(sid)]
+    if not match.empty:
+      return json.loads(match.iloc[-1]["Questions_JSON"])
+  except Exception:
+    pass
+  return DEFAULT_QUESTIONS
+
+
+# Always load the live survey from Google Sheets
+active_questions = load_active_questions(survey_id)
 
 
 def call_gemini_json(prompt):
@@ -117,11 +145,10 @@ def call_gemini_text(prompt):
   return response.text
 
 
-def render_survey():
+def render_survey(questions):
   st.write("Thank you for participating in this research study.")
 
   answers = {"Survey_ID": str(survey_id)}
-  questions = st.session_state.active_questions
 
   for q in questions:
     q_id = str(q.get("id", q.get("text", "Q")))
@@ -233,11 +260,18 @@ if mode == "admin":
       st.json(gq)
       col_a, col_b = st.columns(2)
       with col_a:
-        if st.button("🚀 Launch This Survey in Preview Tab"):
-          st.session_state.active_questions = gq
-          st.success(
-              "Survey activated! Switch to the 'Survey Preview & Link' tab."
-          )
+        if st.button("🚀 Launch This Survey Live"):
+          try:
+            save_active_questions(survey_id, gq)
+            st.success(
+                f"Survey #{survey_id} is now LIVE for everyone! Refresh the"
+                " public link to verify."
+            )
+            st.rerun()
+          except Exception as e:
+            st.error(
+                f"Could not save to 'Active_Survey' tab in Google Sheets: {e}"
+            )
       with col_b:
         st.download_button(
             "Download Questionnaire JSON",
@@ -259,12 +293,14 @@ if mode == "admin":
         try:
           loaded_q = json.load(uploaded_file)
           if isinstance(loaded_q, list) and len(loaded_q) > 0:
-            st.session_state.active_questions = loaded_q
-            st.success(f"Loaded {len(loaded_q)} questions!")
+            if st.button("Save Uploaded Survey Live"):
+              save_active_questions(survey_id, loaded_q)
+              st.success(f"Saved {len(loaded_q)} questions live for everyone!")
+              st.rerun()
         except Exception as e:
           st.error(f"Invalid JSON file: {e}")
 
-    render_survey()
+    render_survey(active_questions)
 
   with tab3:
     try:
@@ -450,4 +486,4 @@ if mode == "admin":
       )
 
 else:
-  render_survey()
+  render_survey(active_questions)
