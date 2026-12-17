@@ -106,31 +106,34 @@ with tab2:
       st.error("Please add GEMINI_API_KEY in Streamlit Settings → Secrets.")
     else:
       with st.spinner("Generating questions..."):
-        client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-        prompt = f"""
-                You are an experienced market research specialist.
-                Based on this research brief, generate 5 clear, unbiased survey questions with options and suggested skip logic.
-                Return clean JSON only as a list of objects with keys: id, text, type, options, skip_logic.
-
-                Research Brief:
-                {brief}
-                """
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-        )
-        raw_text = (
-            response.text.strip().removeprefix("```json").removesuffix("```")
-        )
         try:
-          questions = json.loads(raw_text)
-          st.success("Questionnaire generated!")
-          st.json(questions)
-          st.download_button(
-              "Download Questionnaire JSON",
-              data=json.dumps(questions, indent=2),
-              file_name="questionnaire.json",
-              mime="application/json",
+          client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+          prompt = f"""
+                    You are an experienced market research specialist.
+                    Based on this research brief, generate 5 clear, unbiased survey questions with options and suggested skip logic.
+                    Return clean JSON only as a list of objects with keys: id, text, type, options, skip_logic.
+
+                    Research Brief:
+                    {brief}
+                    """
+          response = client.models.generate_content(
+              model="gemini-2.0-flash",
+              contents=prompt,
           )
-        except Exception:
-          st.write(response.text)
+          raw_text = (
+              response.text.strip().removeprefix("```json").removesuffix("```")
+          )
+          try:
+            questions = json.loads(raw_text)
+            st.success("Questionnaire generated!")
+            st.json(questions)
+            st.download_button(
+                "Download Questionnaire JSON",
+                data=json.dumps(questions, indent=2),
+                file_name="questionnaire.json",
+                mime="application/json",
+            )
+          except Exception:
+            st.write(response.text)
+        except Exception as e:
+          st.error(f"API Error: {e}")
