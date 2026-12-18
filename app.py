@@ -166,10 +166,14 @@ _sb_url = st.secrets["SUPABASE_URL"].strip()
 _sb_key = st.secrets["SUPABASE_KEY"].strip()
 supabase: Client = create_client(_sb_url, _sb_key)
 
+# --- Owner Emails (Always Unlimited & Free) ---
+OWNER_EMAILS = ["mirchesukanya@gmail.com"]
+
 PLAN_LIMITS = {
-    "free": {"max_projects": 2, "max_responses": 100, "label": "Free Trial (₹0/mo)"},
+    "free": {"max_projects": 2, "max_responses": 100, "label": "Free Trial (2 Projects)"},
     "pro": {"max_projects": 10, "max_responses": 2000, "label": "Pro (₹999/mo)"},
     "agency": {"max_projects": 999, "max_responses": 999999, "label": "Agency (₹2,499/mo)"},
+    "owner": {"max_projects": 999999, "max_responses": 999999, "label": "👑 Owner (Unlimited • Free)"},
 }
 
 SUPPORTED_LANGS = {
@@ -964,6 +968,11 @@ if st.session_state.user is None:
 user_id = st.session_state.user.id
 profile = get_user_profile(user_id)
 plan = profile.get("plan", "free")
+
+# Automatic Unlimited Owner Override
+user_email = (getattr(st.session_state.user, "email", "") or profile.get("email", "")).lower()
+if user_email in [e.lower() for e in OWNER_EMAILS]:
+    plan = "owner"
 limits = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"])
 
 proj_res = (
@@ -1076,24 +1085,31 @@ if selected_page == "My Projects" or active_project is None:
             unsafe_allow_html=True,
         )
         with st.expander("➕ Create New Survey", expanded=(len(user_projects) == 0)):
-            p_name = st.text_input("Survey / Project Name")
-            p_desc = st.text_input("Short Objective (optional)")
-            if st.button("Create Survey", use_container_width=True):
-                if p_name.strip():
-                    proj = (
-                        supabase.table("projects")
-                        .insert({"user_id": user_id, "name": p_name.strip(), "description": p_desc.strip()})
-                        .execute()
-                        .data[0]
-                    )
-                    supabase.table("surveys").insert({
-                        "project_id": proj["id"],
-                        "questions_json": DEFAULT_QUESTIONS,
-                        "target_quota": limits["max_responses"],
-                    }).execute()
-                    st.session_state.active_project_id = proj["id"]
-                    st.session_state.nav_page = "Overview"
-                    st.rerun()
+            if len(user_projects) >= limits["max_projects"]:
+                st.warning(
+                    f"Free Trial limit reached ({limits['max_projects']} projects used). "
+                    "Upgrade to Pro or Agency to create unlimited surveys."
+                )
+                st.link_button("💳 Upgrade Plan (Razorpay)", "https://razorpay.com", use_container_width=True)
+            else:
+                p_name = st.text_input("Survey / Project Name")
+                p_desc = st.text_input("Short Objective (optional)")
+                if st.button("Create Survey", use_container_width=True):
+                    if p_name.strip():
+                        proj = (
+                            supabase.table("projects")
+                            .insert({"user_id": user_id, "name": p_name.strip(), "description": p_desc.strip()})
+                            .execute()
+                            .data[0]
+                        )
+                        supabase.table("surveys").insert({
+                            "project_id": proj["id"],
+                            "questions_json": DEFAULT_QUESTIONS,
+                            "target_quota": limits["max_responses"],
+                        }).execute()
+                        st.session_state.active_project_id = proj["id"]
+                        st.session_state.nav_page = "Overview"
+                        st.rerun()
 
     with right_col:
         for p, sr, r_cnt in proj_stats:
@@ -1698,7 +1714,8 @@ elif selected_page == "Settings":
     with tab_bill:
         st.markdown(f"**Current Plan:** {limits['label']}")
         st.write(f"• Projects used: **{len(user_projects)} / {limits['max_projects']}**")
-        st.link_button("Upgrade Plan (Razorpay)", "https://razorpay.com")
+        if plan != "owner":
+            st.link_button("Upgrade Plan (Razorpay)", "https://razorpay.com")
 
     with tab_proj:
         if active_project:
