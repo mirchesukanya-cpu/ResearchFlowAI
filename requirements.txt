@@ -1,6 +1,8 @@
 streamlit
 pandas
-st-gsheets-connection
+plotly
 openpyxl
 google-genai
-plotly
+st-gsheets-connection
+scikit-learn
+supabase
