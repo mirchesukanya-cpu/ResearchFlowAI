@@ -1066,83 +1066,165 @@ elif selected_page == "Survey & Link":
 
 
 # =========================================================
-# PAGE 5 & 6: DATA ANALYTICS & EXECUTIVE REPORTS
+# PAGE 5 & 6: DATA ANALYTICS, RAW DATA EDITOR & EXPORTS
 # =========================================================
 elif selected_page in ["Data Analytics", "Executive Reports"]:
-    title_txt = "Data Analytics & Visual Breakdown" if selected_page == "Data Analytics" else "Executive Reports & Export"
-    st.markdown(f'<div class="page-heading">{title_txt}</div><div class="page-desc">Project: <b>{active_project["name"]}</b></div>', unsafe_allow_html=True)
+    title_txt = "Data Analytics & Raw Data Studio" if selected_page == "Data Analytics" else "Executive Reports & Exports"
+    st.markdown(f'<div class="page-heading">{title_txt}</div><div class="page-desc">Project: <b>{active_project["name"]}</b> • Stored privately in-app (no Google Sheet needed)</div>', unsafe_allow_html=True)
 
-    if not df.empty and cols:
+    # Fetch responses WITH their database row IDs so edits save back accurately
+    raw_res = supabase.table("responses").select("id, answers_json, submitted_at").eq("survey_id", survey_id).order("submitted_at", desc=True).execute()
+    raw_records = raw_res.data or []
+
+    if raw_records:
+        df_rows = []
+        for r in raw_records:
+            row = dict(r.get("answers_json") or {})
+            row["_row_id"] = r["id"]
+            row["_submitted_at"] = str(r.get("submitted_at", ""))[:19].replace("T", " ")
+            df_rows.append(row)
+        full_df = pd.DataFrame(df_rows)
+        data_cols = [c for c in full_df.columns if not c.startswith("_")]
+
         summary_rows = []
-        for col in cols:
-            counts = df[col].fillna("No Answer").value_counts().reset_index()
+        for col in data_cols:
+            counts = full_df[col].fillna("No Answer").value_counts().reset_index()
             counts.columns = ["Response", "Count (n)"]
-            counts["Percentage (%)"] = (counts["Count (n)"] / total_n * 100).round(1)
+            counts["Percentage (%)"] = (counts["Count (n)"] / len(full_df) * 100).round(1)
             summary_rows.append({
                 "Question": col,
                 "Top Answer (Mode)": counts.iloc[0]["Response"],
                 "Top Answer %": f"{counts.iloc[0]['Percentage (%)']}%",
                 "Unique Options": len(counts),
-                "Total Answered (n)": int(df[col].notna().sum()),
+                "Total Answered (n)": int(full_df[col].notna().sum()),
             })
         summary_df = pd.DataFrame(summary_rows)
         ct = pd.DataFrame()
 
         if selected_page == "Data Analytics":
             m1, m2, m3, m4 = st.columns(4, gap="large")
-            m1.markdown(f'<div class="kpi-card"><div class="kpi-lbl">Total Responses</div><div class="kpi-val">{total_n}</div></div>', unsafe_allow_html=True)
+            m1.markdown(f'<div class="kpi-card"><div class="kpi-lbl">Total Responses</div><div class="kpi-val">{len(full_df)}</div></div>', unsafe_allow_html=True)
             m2.markdown(f'<div class="kpi-card sky"><div class="kpi-lbl">National (India)</div><div class="kpi-val">{nat_count}</div></div>', unsafe_allow_html=True)
             m3.markdown(f'<div class="kpi-card coral"><div class="kpi-lbl">International</div><div class="kpi-val">{intl_count}</div></div>', unsafe_allow_html=True)
             m4.markdown(f'<div class="kpi-card navy"><div class="kpi-lbl">Completeness</div><div class="kpi-val">{completeness}%</div></div>', unsafe_allow_html=True)
 
-            st.divider()
-            for col in cols:
-                counts = df[col].fillna("No Answer").value_counts().reset_index()
-                counts.columns = ["Response", "Count (n)"]
-                counts["Percentage (%)"] = (counts["Count (n)"] / total_n * 100).round(1)
-                with st.expander(f"📊 {col} — Top: {counts.iloc[0]['Response']} ({counts.iloc[0]['Percentage (%)']}%)", expanded=True):
-                    g1, g2 = st.columns([1.2, 1])
-                    with g1:
-                        fig_bar = px.bar(counts, x="Response", y="Percentage (%)", text="Percentage (%)", color="Response", color_discrete_sequence=CHART_PALETTE)
-                        fig_bar.update_traces(texttemplate="%{text}%", textposition="outside")
-                        fig_bar.update_layout(showlegend=False, height=300, plot_bgcolor="white")
-                        st.plotly_chart(fig_bar, use_container_width=True)
-                    with g2:
-                        st.dataframe(counts, use_container_width=True, hide_index=True)
+            tab_charts, tab_ct, tab_raw = st.tabs(["📊 Visual Charts", "🔀 Cross-Tab Builder", "📝 Raw Data Editor (In-App)"])
 
-            if len(cols) >= 2:
-                st.divider()
-                st.subheader("Cross-Tabulation Analysis (%)")
-                c1, c2 = st.columns(2)
-                row_var = c1.selectbox("Rows (Segment by):", cols, index=0)
-                col_var = c2.selectbox("Columns (Compare):", cols, index=1)
-                ct = (pd.crosstab(df[row_var], df[col_var], normalize="index") * 100).round(1)
-                st.dataframe(ct, use_container_width=True)
+            with tab_charts:
+                for col in data_cols:
+                    counts = full_df[col].fillna("No Answer").value_counts().reset_index()
+                    counts.columns = ["Response", "Count (n)"]
+                    counts["Percentage (%)"] = (counts["Count (n)"] / len(full_df) * 100).round(1)
+                    with st.expander(f"📊 {col} — Top: {counts.iloc[0]['Response']} ({counts.iloc[0]['Percentage (%)']}%)", expanded=True):
+                        g1, g2 = st.columns([1.2, 1])
+                        with g1:
+                            fig_bar = px.bar(counts, x="Response", y="Percentage (%)", text="Percentage (%)", color="Response", color_discrete_sequence=CHART_PALETTE)
+                            fig_bar.update_traces(texttemplate="%{text}%", textposition="outside")
+                            fig_bar.update_layout(showlegend=False, height=300, plot_bgcolor="white")
+                            st.plotly_chart(fig_bar, use_container_width=True)
+                        with g2:
+                            st.dataframe(counts, use_container_width=True, hide_index=True)
+
+            with tab_ct:
+                if len(data_cols) >= 2:
+                    c1, c2 = st.columns(2)
+                    row_var = c1.selectbox("Rows (Segment by):", data_cols, index=0)
+                    col_var = c2.selectbox("Columns (Compare):", data_cols, index=1)
+                    ct = (pd.crosstab(full_df[row_var], full_df[col_var], normalize="index") * 100).round(1)
+                    st.dataframe(ct, use_container_width=True)
+
+                    ct_buf = io.BytesIO()
+                    ct.to_excel(ct_buf, engine="openpyxl")
+                    st.download_button(
+                        "📥 Download Cross-Tab (.xlsx)",
+                        data=ct_buf.getvalue(),
+                        file_name=f"{active_project['name'].replace(' ', '_')}_CrossTab.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    )
+                else:
+                    st.info("Need at least 2 questions to build a Cross-Tab.")
+
+            with tab_raw:
+                st.subheader("Live Raw Data Editor")
+                st.caption("Edit any cell directly below, then click **Save Edits to Database**. Changes reflect immediately across all charts & exports.")
+                editable_cols = [c for c in full_df.columns if c not in ["_row_id", "_submitted_at"]]
+                edited_df = st.data_editor(
+                    full_df[editable_cols],
+                    num_rows="fixed",
+                    use_container_width=True,
+                    key=f"raw_editor_{survey_id}",
+                )
+                e1, e2 = st.columns([1.2, 2])
+                with e1:
+                    if st.button("💾 Save Edits to Database", use_container_width=True):
+                        with st.spinner("Saving changes..."):
+                            for idx_row, row_vals in edited_df.iterrows():
+                                rec_id = full_df.loc[idx_row, "_row_id"]
+                                clean_dict = {k: (None if pd.isna(v) else v) for k, v in row_vals.to_dict().items()}
+                                supabase.table("responses").update({"answers_json": clean_dict}).eq("id", rec_id).execute()
+                            st.success("✅ Raw data updated! Refreshing charts...")
+                            st.rerun()
+                with e2:
+                    raw_csv = full_df[editable_cols].to_csv(index=False).encode("utf-8")
+                    st.download_button(
+                        "📥 Download Raw Data (.csv)",
+                        data=raw_csv,
+                        file_name=f"{active_project['name'].replace(' ', '_')}_RawData.csv",
+                        mime="text/csv",
+                        use_container_width=True,
+                    )
 
         if selected_page == "Executive Reports":
-            st.subheader("Overall Statistical Summary Table")
+            st.subheader("Final Statistical Summary Table")
             st.dataframe(summary_df, use_container_width=True, hide_index=True)
+
             if st.button("✨ Generate AI Executive Summary"):
                 with st.spinner("Analyzing survey data..."):
                     try:
                         st.session_state.ai_summary = call_gemini_text(
-                            f"Write a concise executive summary for this survey data (Total: {total_n}, National: {nat_count}, International: {intl_count}):\n{summary_df.to_string(index=False)}"
+                            f"Write a concise executive summary for this survey data (Total: {len(full_df)}, National: {nat_count}, International: {intl_count}):\n{summary_df.to_string(index=False)}"
                         )
                     except Exception as e:
                         st.error(f"Error: {e}")
             if "ai_summary" in st.session_state:
                 st.info(st.session_state.ai_summary)
 
-            buffer = io.BytesIO()
-            with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-                summary_df.to_excel(writer, sheet_name="Summary_Stats", index=False)
-                df.to_excel(writer, sheet_name="Raw_Data", index=False)
-            st.download_button(
-                "📥 Download Full Excel Report",
-                data=buffer.getvalue(),
-                file_name=f"{active_project['name'].replace(' ', '_')}_Report.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            )
+            st.divider()
+            st.subheader("📦 Client Download Center")
+            # Build complete multi-sheet Excel workbook (Final Tables + CrossTab + Raw Data)
+            excel_buf = io.BytesIO()
+            with pd.ExcelWriter(excel_buf, engine="openpyxl") as writer:
+                summary_df.to_excel(writer, sheet_name="Final_Summary_Tables", index=False)
+                if len(data_cols) >= 2:
+                    auto_ct = (pd.crosstab(full_df[data_cols[0]], full_df[data_cols[1]], normalize="index") * 100).round(1)
+                    auto_ct.to_excel(writer, sheet_name="CrossTab_Pct")
+                full_df[[c for c in full_df.columns if not c.startswith("_")]].to_excel(writer, sheet_name="Raw_Data", index=False)
+
+            dl1, dl2, dl3 = st.columns(3)
+            with dl1:
+                st.download_button(
+                    "📥 All-in-One Report (.xlsx)",
+                    data=excel_buf.getvalue(),
+                    file_name=f"{active_project['name'].replace(' ', '_')}_Full_Report.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                )
+            with dl2:
+                st.download_button(
+                    "📥 Final Summary (.csv)",
+                    data=summary_df.to_csv(index=False).encode("utf-8"),
+                    file_name=f"{active_project['name'].replace(' ', '_')}_Summary.csv",
+                    mime="text/csv",
+                    use_container_width=True,
+                )
+            with dl3:
+                st.download_button(
+                    "📥 Raw Data (.csv)",
+                    data=full_df[[c for c in full_df.columns if not c.startswith("_")]].to_csv(index=False).encode("utf-8"),
+                    file_name=f"{active_project['name'].replace(' ', '_')}_RawData.csv",
+                    mime="text/csv",
+                    use_container_width=True,
+                )
     else:
         st.info("No responses yet. Put your survey LIVE and share your links from **Survey & Link**!")
 
