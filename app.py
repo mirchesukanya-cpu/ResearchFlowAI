@@ -5,6 +5,12 @@ from google.genai import types
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+from pptx import Presentation
+from pptx.chart.data import CategoryChartData
+from pptx.dml.color import RGBColor
+from pptx.enum.chart import XL_CHART_TYPE
+from pptx.enum.text import PP_ALIGN
+from pptx.util import Inches, Pt
 import streamlit as st
 from supabase import Client, create_client
 
@@ -351,6 +357,196 @@ def render_page_nav(current_page):
                 st.rerun()
 
 
+def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n, intl_n, ai_summary_text=""):
+    """Creates a branded, fully editable PowerPoint (.pptx) with native Excel-linked charts."""
+    prs = Presentation()
+    prs.slide_width = Inches(13.333)
+    prs.slide_height = Inches(7.5)
+    blank = prs.slide_layouts[6]
+
+    NAVY = RGBColor(15, 23, 42)
+    TEAL = RGBColor(13, 148, 136)
+    CORAL = RGBColor(249, 115, 22)
+    SLATE = RGBColor(71, 85, 105)
+    LIGHT_BG = RGBColor(244, 246, 249)
+    WHITE = RGBColor(255, 255, 255)
+
+    q_text_map = {str(q.get("id", "")): q.get("text", "") for q in (questions_list or [])}
+
+    # --- Slide 1: Cover Slide ---
+    s1 = prs.slides.add_slide(blank)
+    s1.background.fill.solid()
+    s1.background.fill.fore_color.rgb = NAVY
+
+    bar = s1.shapes.add_shape(1, Inches(0), Inches(0), Inches(0.28), Inches(7.5))
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = TEAL
+    bar.line.fill.background()
+
+    tb = s1.shapes.add_textbox(Inches(1.0), Inches(2.0), Inches(11.0), Inches(2.6))
+    tf = tb.text_frame
+    tf.word_wrap = True
+    p_k = tf.paragraphs[0]
+    p_k.text = "RESEARCHFLOW AI  •  EXECUTIVE REPORT"
+    p_k.font.size = Pt(14)
+    p_k.font.bold = True
+    p_k.font.color.rgb = TEAL
+
+    p_t = tf.add_paragraph()
+    p_t.text = project_name
+    p_t.font.size = Pt(46)
+    p_t.font.bold = True
+    p_t.font.color.rgb = WHITE
+    p_t.space_before = Pt(12)
+
+    p_sub = tf.add_paragraph()
+    p_sub.text = f"Base: n = {len(full_df)}   |   🇮🇳 National: {nat_n}   |   🌍 International: {intl_n}"
+    p_sub.font.size = Pt(18)
+    p_sub.font.color.rgb = RGBColor(203, 213, 225)
+    p_sub.space_before = Pt(18)
+
+    # --- Slide 2: Executive Insights ---
+    if ai_summary_text:
+        s2 = prs.slides.add_slide(blank)
+        s2.background.fill.solid()
+        s2.background.fill.fore_color.rgb = LIGHT_BG
+
+        hdr = s2.shapes.add_shape(1, Inches(0), Inches(0), Inches(13.333), Inches(1.05))
+        hdr.fill.solid()
+        hdr.fill.fore_color.rgb = NAVY
+        hdr.line.fill.background()
+
+        ht = s2.shapes.add_textbox(Inches(0.6), Inches(0.28), Inches(12.0), Inches(0.6))
+        hp = ht.text_frame.paragraphs[0]
+        hp.text = "Executive Summary & Key Insights"
+        hp.font.size = Pt(24)
+        hp.font.bold = True
+        hp.font.color.rgb = WHITE
+
+        body = s2.shapes.add_textbox(Inches(0.7), Inches(1.4), Inches(11.9), Inches(5.6))
+        btf = body.text_frame
+        btf.word_wrap = True
+        for i, line in enumerate(ai_summary_text.splitlines()):
+            line = line.strip()
+            if not line:
+                continue
+            p = btf.paragraphs[0] if i == 0 else btf.add_paragraph()
+            p.text = line.replace("**", "")
+            p.font.size = Pt(14)
+            p.font.color.rgb = NAVY
+            p.space_after = Pt(6)
+
+    # --- Question Slides (Native Editable Bar Chart + Base + Flag + Significant Comment) ---
+    for col in data_cols:
+        counts = full_df[col].fillna("No Answer").value_counts().reset_index()
+        counts.columns = ["Response", "Count"]
+        base_n = int(counts["Count"].sum())
+        counts["Pct"] = (counts["Count"] / max(base_n, 1) * 100).round(1)
+        top_ans = str(counts.iloc[0]["Response"])
+        top_pct = float(counts.iloc[0]["Pct"])
+
+        sl = prs.slides.add_slide(blank)
+        sl.background.fill.solid()
+        sl.background.fill.fore_color.rgb = LIGHT_BG
+
+        hdr = sl.shapes.add_shape(1, Inches(0), Inches(0), Inches(13.333), Inches(1.05))
+        hdr.fill.solid()
+        hdr.fill.fore_color.rgb = NAVY
+        hdr.line.fill.background()
+
+        flag_badge = "🇮🇳 / 🌍" if (nat_n > 0 and intl_n > 0) else ("🇮🇳 India" if nat_n >= intl_n else "🌍 Intl")
+        ht = sl.shapes.add_textbox(Inches(0.6), Inches(0.24), Inches(9.5), Inches(0.6))
+        hp = ht.text_frame.paragraphs[0]
+        hp.text = f"{col}  •  Survey Breakdown"
+        hp.font.size = Pt(22)
+        hp.font.bold = True
+        hp.font.color.rgb = WHITE
+
+        bt = sl.shapes.add_textbox(Inches(9.6), Inches(0.32), Inches(3.2), Inches(0.45))
+        bp = bt.text_frame.paragraphs[0]
+        bp.text = f"{flag_badge}  |  Base: n = {base_n}"
+        bp.font.size = Pt(13)
+        bp.font.bold = True
+        bp.font.color.rgb = RGBColor(94, 234, 212)
+        bp.alignment = PP_ALIGN.RIGHT
+
+        full_q_txt = q_text_map.get(col, col)
+        qt = sl.shapes.add_textbox(Inches(0.6), Inches(1.22), Inches(12.1), Inches(0.7))
+        qtf = qt.text_frame
+        qtf.word_wrap = True
+        qp = qtf.paragraphs[0]
+        qp.text = f"Q: {full_q_txt}"
+        qp.font.size = Pt(15)
+        qp.font.bold = True
+        qp.font.color.rgb = SLATE
+
+        # Native Editable Chart (Right-click -> Edit Data in PowerPoint auto-updates bars!)
+        chart_data = CategoryChartData()
+        chart_data.categories = [str(x)[:40] for x in counts["Response"].tolist()]
+        chart_data.add_series("Share (%)", counts["Pct"].tolist())
+
+        chart_frame = sl.shapes.add_chart(
+            XL_CHART_TYPE.COLUMN_CLUSTERED,
+            Inches(0.6), Inches(2.05), Inches(8.6), Inches(4.85),
+            chart_data,
+        )
+        chart = chart_frame.chart
+        chart.has_legend = False
+        chart.plots[0].has_data_labels = True
+        data_labels = chart.plots[0].data_labels
+        data_labels.number_format = '0.0"%"'
+        data_labels.font.size = Pt(11)
+        data_labels.font.bold = True
+        chart.series[0].format.fill.solid()
+        chart.series[0].format.fill.fore_color.rgb = TEAL
+
+        # Significant Finding Callout Box
+        box = sl.shapes.add_shape(1, Inches(9.5), Inches(2.05), Inches(3.25), Inches(4.85))
+        box.fill.solid()
+        box.fill.fore_color.rgb = WHITE
+        box.line.color.rgb = TEAL
+        box.line.width = Pt(2)
+
+        it = sl.shapes.add_textbox(Inches(9.75), Inches(2.3), Inches(2.75), Inches(4.3))
+        itf = it.text_frame
+        itf.word_wrap = True
+
+        p1 = itf.paragraphs[0]
+        p1.text = "KEY INSIGHT"
+        p1.font.size = Pt(11)
+        p1.font.bold = True
+        p1.font.color.rgb = CORAL
+
+        p2 = itf.add_paragraph()
+        p2.text = f"{top_pct}%"
+        p2.font.size = Pt(38)
+        p2.font.bold = True
+        p2.font.color.rgb = NAVY
+        p2.space_before = Pt(8)
+
+        p3 = itf.add_paragraph()
+        p3.text = f"Top response: {top_ans}"
+        p3.font.size = Pt(14)
+        p3.font.bold = True
+        p3.font.color.rgb = SLATE
+        p3.space_before = Pt(8)
+
+        p4 = itf.add_paragraph()
+        sig_note = (
+            "Strong majority consensus observed." if top_pct >= 50
+            else "Plurality preference — monitor secondary options."
+        )
+        p4.text = f"Significance Note:\n{sig_note}\n\nBase: n = {base_n}\nTip: Right-click chart → Edit Data to update numbers."
+        p4.font.size = Pt(12)
+        p4.font.color.rgb = SLATE
+        p4.space_before = Pt(14)
+
+    out = io.BytesIO()
+    prs.save(out)
+    out.seek(0)
+    return out.getvalue()
+
+
 # --- ONE-QUESTION-PER-PAGE SURVEY WITH CONTINUE & BACK BUTTONS ---
 def render_multipage_survey(questions, sid, lang_code="en", is_preview=False):
     if not questions:
@@ -365,7 +561,10 @@ def render_multipage_survey(questions, sid, lang_code="en", is_preview=False):
     if idx_key not in st.session_state:
         st.session_state[idx_key] = 0
     if ans_key not in st.session_state:
-        st.session_state[ans_key] = {"_lang": lang_code, "_scope": "National (India)" if lang_code in ["en", "hi", "mr", "ta", "te", "bn", "gu"] else "International"}
+        st.session_state[ans_key] = {
+            "_lang": lang_code,
+            "_scope": "National (India)" if lang_code in ["en", "hi", "mr", "ta", "te", "bn", "gu"] else "International",
+        }
     if done_key not in st.session_state:
         st.session_state[done_key] = False
 
@@ -908,7 +1107,6 @@ elif selected_page == "Survey & Logic Editor":
             else:
                 q["options"] = []
 
-            # Skip Logic
             cur_skip = q.get("skip_logic") or {}
             sl_c1, sl_c2 = st.columns(2)
             skip_if = sl_c1.text_input(
@@ -964,7 +1162,6 @@ elif selected_page == "Survey & Link":
         ["🚀 Launch & Start/Stop", "🌍 Multi-Language Links", "🎯 Demographic Quotas", "👀 1-per-Page Preview"]
     )
 
-    # --- TAB 1: LIVE / PAUSE TOGGLE ---
     with tab_live:
         st.subheader("Survey Status Control")
         if is_survey_live:
@@ -983,7 +1180,6 @@ elif selected_page == "Survey & Link":
         st.write("**Primary Survey Link (English):**")
         st.code(base_url, language="text")
 
-    # --- TAB 2: MULTI-LANGUAGE LINKS & TRANSLATION FILES ---
     with tab_lang:
         st.subheader("Translate & Launch Worldwide")
         target_lang = st.selectbox(
@@ -1035,7 +1231,6 @@ elif selected_page == "Survey & Link":
                     key=f"dl_{lcode}",
                 )
 
-    # --- TAB 3: DEMOGRAPHIC QUOTAS ---
     with tab_quota:
         st.subheader("Demographic & Regional Quotas")
         st.caption("Set targets by Gender, Country, Tier, Age Group, etc.")
@@ -1056,7 +1251,6 @@ elif selected_page == "Survey & Link":
         st.divider()
         st.write(f"**National (India):** {nat_count} responses | **International:** {intl_count} responses")
 
-    # --- TAB 4: LIVE PREVIEW ---
     with tab_prev:
         p_lang = st.selectbox("Preview Language:", ["en"] + list(translations_map.keys()), format_func=lambda k: SUPPORTED_LANGS.get(k, k))
         prev_qs = translations_map.get(p_lang, active_questions) if p_lang != "en" else active_questions
@@ -1072,7 +1266,6 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
     title_txt = "Data Analytics & Raw Data Studio" if selected_page == "Data Analytics" else "Executive Reports & Exports"
     st.markdown(f'<div class="page-heading">{title_txt}</div><div class="page-desc">Project: <b>{active_project["name"]}</b> • Stored privately in-app (no Google Sheet needed)</div>', unsafe_allow_html=True)
 
-    # Fetch responses WITH their database row IDs so edits save back accurately
     raw_res = supabase.table("responses").select("id, answers_json, submitted_at").eq("survey_id", survey_id).order("submitted_at", desc=True).execute()
     raw_records = raw_res.data or []
 
@@ -1099,7 +1292,6 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
                 "Total Answered (n)": int(full_df[col].notna().sum()),
             })
         summary_df = pd.DataFrame(summary_rows)
-        ct = pd.DataFrame()
 
         if selected_page == "Data Analytics":
             m1, m2, m3, m4 = st.columns(4, gap="large")
@@ -1191,7 +1383,6 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
 
             st.divider()
             st.subheader("📦 Client Download Center")
-            # Build complete multi-sheet Excel workbook (Final Tables + CrossTab + Raw Data)
             excel_buf = io.BytesIO()
             with pd.ExcelWriter(excel_buf, engine="openpyxl") as writer:
                 summary_df.to_excel(writer, sheet_name="Final_Summary_Tables", index=False)
@@ -1225,6 +1416,24 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
                     mime="text/csv",
                     use_container_width=True,
                 )
+
+            st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+            pptx_bytes = build_editable_pptx(
+                active_project["name"],
+                full_df,
+                data_cols,
+                active_questions,
+                nat_count,
+                intl_count,
+                st.session_state.get("ai_summary", ""),
+            )
+            st.download_button(
+                "📊 Download Editable PowerPoint Deck (.pptx)",
+                data=pptx_bytes,
+                file_name=f"{active_project['name'].replace(' ', '_')}_Presentation.pptx",
+                mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                use_container_width=True,
+            )
     else:
         st.info("No responses yet. Put your survey LIVE and share your links from **Survey & Link**!")
 
