@@ -6,3 +6,4 @@ google-genai
 st-gsheets-connection
 scikit-learn
 supabase
+python-pptx
