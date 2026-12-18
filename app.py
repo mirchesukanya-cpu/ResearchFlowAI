@@ -831,6 +831,7 @@ nav_options = [
     "Survey & Link",
     "Data Analytics",
     "Executive Reports",
+    "Settings",
 ]
 if "nav_page" not in st.session_state:
   st.session_state.nav_page = "Overview" if active_project else "My Projects"
