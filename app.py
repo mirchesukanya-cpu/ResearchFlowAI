@@ -314,8 +314,6 @@ st.markdown(
 # --- Supabase Client ---
 _sb_url = st.secrets["SUPABASE_URL"].strip()
 _sb_key = st.secrets["SUPABASE_KEY"].strip()
-st.sidebar.caption(f"DEBUG URL: {_sb_url} | KEY LEN: {len(_sb_key)} | END: ...{_sb_key[-8:]}")
-
 supabase: Client = create_client(_sb_url, _sb_key)
 
 PLAN_LIMITS = {
@@ -890,6 +888,92 @@ with t_right:
   if st.button("+ New Project"):
     st.session_state.nav_page = "My Projects"
     st.rerun()
+
+
+# =========================================================
+# PAGE 6: SETTINGS
+# =========================================================
+if selected_page == "Settings":
+  st.markdown(
+      '<div class="page-heading">Settings</div>'
+      '<div class="page-desc">Manage your account profile, security, billing,'
+      ' and active project.</div>',
+      unsafe_allow_html=True,
+  )
+
+  tab_prof, tab_sec, tab_bill, tab_proj = st.tabs(
+      ["👤 Profile", "🔐 Security", "💳 Plan & Billing", "⚙️ Project"]
+  )
+
+  with tab_prof:
+    new_name = st.text_input("Full Name", value=profile.get("full_name") or "")
+    new_company = st.text_input(
+        "Company / Brand Name", value=profile.get("company") or ""
+    )
+    if st.button("Save Profile"):
+      try:
+        supabase.table("profiles").update({
+            "full_name": new_name.strip(),
+            "company": new_company.strip(),
+        }).eq("id", user_id).execute()
+        st.success("Profile updated!")
+        st.rerun()
+      except Exception as e:
+        st.error(f"Could not update profile: {e}")
+
+  with tab_sec:
+    st.caption(
+        f"Logged in as **{profile.get('email') or st.session_state.user.email}**"
+    )
+    new_pwd = st.text_input("New Password (min 6 chars)", type="password")
+    confirm_pwd = st.text_input("Confirm New Password", type="password")
+    if st.button("Update Password"):
+      if len(new_pwd) < 6:
+        st.warning("Password must be at least 6 characters.")
+      elif new_pwd != confirm_pwd:
+        st.warning("Passwords do not match.")
+      else:
+        try:
+          supabase.auth.update_user({"password": new_pwd})
+          st.success("Password updated successfully!")
+        except Exception as e:
+          st.error(f"Could not update password: {e}")
+
+  with tab_bill:
+    st.markdown(f"**Current Plan:** {limits['label']}")
+    st.write(
+        f"• Projects used: **{len(user_projects)} / {limits['max_projects']}**"
+    )
+    st.write(f"• Max responses per survey: **{limits['max_responses']}**")
+    st.link_button("Upgrade Plan (Razorpay)", "https://razorpay.com")
+
+  with tab_proj:
+    if active_project:
+      edit_pname = st.text_input("Project Name", value=active_project["name"])
+      edit_pdesc = st.text_input(
+          "Description", value=active_project.get("description") or ""
+      )
+      col_s, col_d = st.columns(2)
+      with col_s:
+        if st.button("Save Project Details"):
+          supabase.table("projects").update({
+              "name": edit_pname.strip(),
+              "description": edit_pdesc.strip(),
+          }).eq("id", active_project["id"]).execute()
+          st.success("Project updated!")
+          st.rerun()
+      with col_d:
+        if st.button("🗑️ Delete Active Project"):
+          supabase.table("projects").delete().eq(
+              "id", active_project["id"]
+          ).execute()
+          st.session_state.pop("active_project_id", None)
+          st.session_state.nav_page = "My Projects"
+          st.success("Project deleted.")
+          st.rerun()
+    else:
+      st.info("No active project selected.")
+  st.stop()
 
 
 # =========================================================
