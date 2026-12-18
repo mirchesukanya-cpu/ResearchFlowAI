@@ -312,12 +312,11 @@ st.markdown(
 
 
 # --- Supabase Client ---
-@st.cache_resource
-def get_supabase() -> Client:
-  return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+_sb_url = st.secrets["SUPABASE_URL"].strip()
+_sb_key = st.secrets["SUPABASE_KEY"].strip()
+st.sidebar.caption(f"DEBUG URL: {_sb_url} | KEY LEN: {len(_sb_key)} | END: ...{_sb_key[-8:]}")
 
-
-supabase = get_supabase()
+supabase: Client = create_client(_sb_url, _sb_key)
 
 PLAN_LIMITS = {
     "free": {
