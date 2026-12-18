@@ -1,7 +1,10 @@
 import io
 import json
+import math
 from google import genai
 from google.genai import types
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -357,6 +360,188 @@ def render_page_nav(current_page):
                 st.rerun()
 
 
+def _build_two_sheet_excel(project_name, title_label, full_df, data_cols, questions_list, mode="overall", banner_col=None):
+    """
+    Generates a 2-sheet Excel workbook:
+      - Sheet 1 ('Index'): Hyperlinks to jump straight to each question's table on Sheet 2.
+      - Sheet 2 ('Tables'): Styled tables for mode='overall' | 'statement' | 'sig'.
+    """
+    wb = Workbook()
+    ws_idx = wb.active
+    ws_idx.title = "Index"
+    ws_tbl = wb.create_sheet("Tables")
+
+    q_text_map = {str(q.get("id", "")): q.get("text", "") for q in (questions_list or [])}
+
+    navy_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
+    teal_fill = PatternFill(start_color="0D9488", end_color="0D9488", fill_type="solid")
+    zebra_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
+    white_bold = Font(color="FFFFFF", bold=True, size=11)
+    title_font = Font(color="0F172A", bold=True, size=14)
+    link_font = Font(color="0D9488", underline="single", bold=True, size=11)
+    sub_font = Font(color="475569", italic=True, size=10)
+
+    ws_idx["A1"] = f"{project_name} — {title_label}"
+    ws_idx["A1"].font = title_font
+    ws_idx["A2"] = "Click any Question below to jump directly to its table in the 'Tables' sheet."
+    ws_idx["A2"].font = sub_font
+
+    ws_idx["A4"] = "Q ID"
+    ws_idx["B4"] = "Question / Statement (Click to Open)"
+    ws_idx["C4"] = "Base (n)"
+    for c in ["A4", "B4", "C4"]:
+        ws_idx[c].fill = navy_fill
+        ws_idx[c].font = white_bold
+        ws_idx[c].alignment = Alignment(horizontal="center" if c != "B4" else "left")
+
+    ws_idx.column_dimensions["A"].width = 12
+    ws_idx.column_dimensions["B"].width = 65
+    ws_idx.column_dimensions["C"].width = 14
+    ws_tbl.column_dimensions["A"].width = 48
+
+    overall_n = len(full_df)
+    cur_row = 1
+    idx_row = 5
+
+    banner_vals = []
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    if mode == "sig" and banner_col and banner_col in full_df.columns:
+        banner_vals = [str(v) for v in full_df[banner_col].dropna().unique().tolist()[:10]]
+
+    for col in data_cols:
+        q_label = q_text_map.get(col, col)
+        target_cell = f"'Tables'!A{cur_row}"
+
+        if mode == "overall":
+            series = full_df[col].fillna("No Answer").astype(str)
+            base_n = overall_n
+            base_label = f"Overall Base: n = {base_n}"
+        else:
+            series = full_df[col].dropna().astype(str)
+            series = series[~series.str.lower().isin(["not applicable", "nan", "none", ""])]
+            base_n = len(series)
+            base_label = f"Statement Base (Answered): n = {base_n}"
+
+        ws_idx.cell(row=idx_row, column=1, value=col).alignment = Alignment(horizontal="center")
+        l_cell = ws_idx.cell(row=idx_row, column=2, value=q_label)
+        l_cell.hyperlink = f"#{target_cell}"
+        l_cell.font = link_font
+        ws_idx.cell(row=idx_row, column=3, value=base_n).alignment = Alignment(horizontal="center")
+        idx_row += 1
+
+        ws_tbl.cell(row=cur_row, column=1, value=f"{col}: {q_label}").font = Font(bold=True, size=12, color="FFFFFF")
+        max_col = max(3, len(banner_vals) + 2) if mode == "sig" and banner_vals else 3
+        for ci in range(1, max_col + 1):
+            ws_tbl.cell(row=cur_row, column=ci).fill = navy_fill
+        cur_row += 1
+
+        ws_tbl.cell(row=cur_row, column=1, value=base_label).font = sub_font
+        back_cell = ws_tbl.cell(row=cur_row, column=max_col, value="↑ Back to Index")
+        back_cell.hyperlink = "#'Index'!A1"
+        back_cell.font = link_font
+        back_cell.alignment = Alignment(horizontal="right")
+        cur_row += 1
+
+        if mode in ["overall", "statement"]:
+            headers = ["Response Option", "Count (n)", "Percentage (%)"]
+            for ci, h in enumerate(headers, start=1):
+                cell = ws_tbl.cell(row=cur_row, column=ci, value=h)
+                cell.fill = teal_fill
+                cell.font = white_bold
+                cell.alignment = Alignment(horizontal="center" if ci > 1 else "left")
+            ws_tbl.column_dimensions["B"].width = 14
+            ws_tbl.column_dimensions["C"].width = 16
+            cur_row += 1
+
+            counts = series.value_counts()
+            for r_i, (opt, cnt) in enumerate(counts.items()):
+                pct = round((cnt / base_n * 100), 1) if base_n > 0 else 0.0
+                ws_tbl.cell(row=cur_row, column=1, value=str(opt))
+                c_n = ws_tbl.cell(row=cur_row, column=2, value=int(cnt))
+                c_p = ws_tbl.cell(row=cur_row, column=3, value=f"{pct}%")
+                c_n.alignment = Alignment(horizontal="center")
+                c_p.alignment = Alignment(horizontal="center")
+                if r_i % 2 == 1:
+                    for ci in range(1, 4):
+                        ws_tbl.cell(row=cur_row, column=ci).fill = zebra_fill
+                cur_row += 1
+
+        elif mode == "sig" and banner_vals:
+            ws_tbl.cell(row=cur_row, column=1, value="Response Option").fill = teal_fill
+            ws_tbl.cell(row=cur_row, column=1).font = white_bold
+            ws_tbl.cell(row=cur_row, column=2, value="Total").fill = teal_fill
+            ws_tbl.cell(row=cur_row, column=2).font = white_bold
+            ws_tbl.cell(row=cur_row, column=2).alignment = Alignment(horizontal="center")
+
+            for bi, bval in enumerate(banner_vals):
+                ltr = letters[bi]
+                sub_df = full_df[full_df[banner_col].astype(str) == bval]
+                sub_s = sub_df[col].dropna().astype(str)
+                sub_s = sub_s[~sub_s.str.lower().isin(["not applicable", "nan", "none", ""])]
+                c_hdr = ws_tbl.cell(row=cur_row, column=bi + 3, value=f"{bval} [{ltr}]\n(n={len(sub_s)})")
+                c_hdr.fill = teal_fill
+                c_hdr.font = white_bold
+                c_hdr.alignment = Alignment(horizontal="center", wrap_text=True)
+                ws_tbl.column_dimensions[ws_tbl.cell(row=cur_row, column=bi + 3).column_letter].width = 18
+            cur_row += 1
+
+            opts = series.value_counts().index.tolist()
+            for r_i, opt in enumerate(opts):
+                ws_tbl.cell(row=cur_row, column=1, value=str(opt))
+                tot_cnt = int((series == opt).sum())
+                tot_pct = round((tot_cnt / base_n * 100), 1) if base_n > 0 else 0.0
+                ws_tbl.cell(row=cur_row, column=2, value=f"{tot_pct}%").alignment = Alignment(horizontal="center")
+
+                props = {}
+                for bval in banner_vals:
+                    sub_df = full_df[full_df[banner_col].astype(str) == bval]
+                    sub_s = sub_df[col].dropna().astype(str)
+                    sub_s = sub_s[~sub_s.str.lower().isin(["not applicable", "nan", "none", ""])]
+                    n_b = len(sub_s)
+                    c_b = int((sub_s == opt).sum())
+                    props[bval] = (c_b, n_b, (c_b / n_b) if n_b > 0 else 0.0)
+
+                for bi, bval in enumerate(banner_vals):
+                    c1, n1, p1 = props[bval]
+                    sig_letters = []
+                    if n1 > 0:
+                        for bj, bval2 in enumerate(banner_vals):
+                            if bi == bj:
+                                continue
+                            c2, n2, p2 = props[bval2]
+                            if n2 > 0 and p1 > p2:
+                                p_pool = (c1 + c2) / (n1 + n2)
+                                denom = math.sqrt(max(p_pool * (1 - p_pool) * (1 / n1 + 1 / n2), 1e-12))
+                                z = (p1 - p2) / denom
+                                if z >= 1.96:
+                                    sig_letters.append(letters[bj])
+                    val_str = f"{round(p1 * 100, 1)}%"
+                    if sig_letters:
+                        val_str += f" ({','.join(sig_letters)})"
+                    cell_v = ws_tbl.cell(row=cur_row, column=bi + 3, value=val_str)
+                    cell_v.alignment = Alignment(horizontal="center")
+                    if sig_letters:
+                        cell_v.font = Font(bold=True, color="0D9488")
+
+                if r_i % 2 == 1:
+                    for ci in range(1, max_col + 1):
+                        ws_tbl.cell(row=cur_row, column=ci).fill = zebra_fill
+                cur_row += 1
+
+            ws_tbl.cell(
+                row=cur_row, column=1,
+                value="Significance: Uppercase letters (A, B, C...) indicate significantly higher at 95% confidence (z ≥ 1.96)."
+            ).font = sub_font
+            cur_row += 1
+
+        cur_row += 2
+
+    out = io.BytesIO()
+    wb.save(out)
+    out.seek(0)
+    return out.getvalue()
+
+
 def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n, intl_n, ai_summary_text=""):
     """Creates a branded, fully editable PowerPoint (.pptx) with native Excel-linked charts."""
     prs = Presentation()
@@ -373,7 +558,6 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
 
     q_text_map = {str(q.get("id", "")): q.get("text", "") for q in (questions_list or [])}
 
-    # --- Slide 1: Cover Slide ---
     s1 = prs.slides.add_slide(blank)
     s1.background.fill.solid()
     s1.background.fill.fore_color.rgb = NAVY
@@ -405,7 +589,6 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
     p_sub.font.color.rgb = RGBColor(203, 213, 225)
     p_sub.space_before = Pt(18)
 
-    # --- Slide 2: Executive Insights ---
     if ai_summary_text:
         s2 = prs.slides.add_slide(blank)
         s2.background.fill.solid()
@@ -436,7 +619,6 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
             p.font.color.rgb = NAVY
             p.space_after = Pt(6)
 
-    # --- Question Slides (Native Editable Bar Chart + Base + Flag + Significant Comment) ---
     for col in data_cols:
         counts = full_df[col].fillna("No Answer").value_counts().reset_index()
         counts.columns = ["Response", "Count"]
@@ -480,7 +662,6 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
         qp.font.bold = True
         qp.font.color.rgb = SLATE
 
-        # Native Editable Chart (Right-click -> Edit Data in PowerPoint auto-updates bars!)
         chart_data = CategoryChartData()
         chart_data.categories = [str(x)[:40] for x in counts["Response"].tolist()]
         chart_data.add_series("Share (%)", counts["Pct"].tolist())
@@ -500,7 +681,6 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
         chart.series[0].format.fill.solid()
         chart.series[0].format.fill.fore_color.rgb = TEAL
 
-        # Significant Finding Callout Box
         box = sl.shapes.add_shape(1, Inches(9.5), Inches(2.05), Inches(3.25), Inches(4.85))
         box.fill.solid()
         box.fill.fore_color.rgb = WHITE
@@ -1383,6 +1563,52 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
 
             st.divider()
             st.subheader("📦 Client Download Center")
+
+            st.markdown("**📊 3 Types of Final Data Tables (2 Sheets Each: Hyperlinked Index → Tables)**")
+            banner_options = [c for c in data_cols if full_df[c].nunique() <= 10]
+            sig_banner = st.selectbox(
+                "Select Banner Column for Significance Testing (Table 3 - Letters A, B, C...):",
+                options=banner_options if banner_options else data_cols,
+                index=0,
+            )
+
+            t1_bytes = _build_two_sheet_excel(
+                active_project["name"], "Table 1: Overall Base & %", full_df, data_cols, active_questions, mode="overall"
+            )
+            t2_bytes = _build_two_sheet_excel(
+                active_project["name"], "Table 2: Statement Base & %", full_df, data_cols, active_questions, mode="statement"
+            )
+            t3_bytes = _build_two_sheet_excel(
+                active_project["name"], f"Table 3: Sig Test ({sig_banner})", full_df, data_cols, active_questions, mode="sig", banner_col=sig_banner
+            )
+
+            tb1, tb2, tb3 = st.columns(3)
+            with tb1:
+                st.download_button(
+                    "📥 1. Overall Base & % (.xlsx)",
+                    data=t1_bytes,
+                    file_name=f"{active_project['name'].replace(' ', '_')}_Table1_Overall_Base.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                )
+            with tb2:
+                st.download_button(
+                    "📥 2. Statement Base & % (.xlsx)",
+                    data=t2_bytes,
+                    file_name=f"{active_project['name'].replace(' ', '_')}_Table2_Statement_Base.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                )
+            with tb3:
+                st.download_button(
+                    "📥 3. Sig Test Letters (.xlsx)",
+                    data=t3_bytes,
+                    file_name=f"{active_project['name'].replace(' ', '_')}_Table3_Sig_Letters.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                )
+            st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+
             excel_buf = io.BytesIO()
             with pd.ExcelWriter(excel_buf, engine="openpyxl") as writer:
                 summary_df.to_excel(writer, sheet_name="Final_Summary_Tables", index=False)
