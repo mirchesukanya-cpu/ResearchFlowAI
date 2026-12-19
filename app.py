@@ -192,6 +192,116 @@ SUPPORTED_LANGS = {
     "zh": "Chinese (中文)",
 }
 
+# --- Built-in International Localization Dictionary ---
+COUNTRY_DATA = {
+    "India": {
+        "code": "IN",
+        "currency_symbol": "₹",
+        "currency_code": "INR",
+        "states_cities": {
+            "Maharashtra": ["Mumbai", "Pune", "Nagpur", "Nashik"],
+            "Karnataka": ["Bengaluru", "Mysuru", "Mangaluru"],
+            "Delhi NCR": ["New Delhi", "Gurugram", "Noida"],
+            "Tamil Nadu": ["Chennai", "Coimbatore", "Madurai"],
+            "West Bengal": ["Kolkata", "Siliguri"],
+        },
+        "income_brackets": [
+            "Below ₹3,00,000 / year",
+            "₹3,00,000 – ₹7,00,000 / year",
+            "₹7,00,000 – ₹15,00,000 / year",
+            "₹15,00,000 – ₹30,00,000 / year",
+            "Above ₹30,00,000 / year",
+        ],
+        "education_levels": [
+            "High School (10th / SSC)",
+            "Higher Secondary (12th / HSC)",
+            "Graduate (B.A / B.Com / B.Sc / B.Tech)",
+            "Post-Graduate (M.A / M.Sc / MBA / M.Tech)",
+            "Doctorate (Ph.D.)",
+        ],
+    },
+    "South Korea": {
+        "code": "KR",
+        "currency_symbol": "₩",
+        "currency_code": "KRW",
+        "states_cities": {
+            "Seoul Capital Area": ["Seoul", "Incheon", "Suwon", "Seongnam"],
+            "Busan Region": ["Busan", "Ulsan"],
+            "Daegu-Gyeongbuk": ["Daegu", "Pohang"],
+            "Gwangju-Jeolla": ["Gwangju", "Jeonju"],
+            "Jeju": ["Jeju City", "Seogwipo"],
+        },
+        "income_brackets": [
+            "Under ₩30,000,000 / year",
+            "₩30,000,000 – ₩50,000,000 / year",
+            "₩50,000,000 – ₩80,000,000 / year",
+            "₩80,000,000 – ₩120,000,000 / year",
+            "Over ₩120,000,000 / year",
+        ],
+        "education_levels": [
+            "Middle School (중학교)",
+            "High School (고등학교)",
+            "Associate Degree / Junior College (전문학사)",
+            "Bachelor's Degree (학사)",
+            "Master's / Doctoral Degree (석사 / 박사)",
+        ],
+    },
+    "United States": {
+        "code": "US",
+        "currency_symbol": "$",
+        "currency_code": "USD",
+        "states_cities": {
+            "California": ["Los Angeles", "San Francisco", "San Diego", "San Jose"],
+            "New York": ["New York City", "Buffalo", "Albany"],
+            "Texas": ["Houston", "Austin", "Dallas"],
+            "Illinois": ["Chicago", "Naperville"],
+            "Florida": ["Miami", "Orlando", "Tampa"],
+        },
+        "income_brackets": [
+            "Under $35,000 / year",
+            "$35,000 – $75,000 / year",
+            "$75,000 – $125,000 / year",
+            "$125,000 – $200,000 / year",
+            "Over $200,000 / year",
+        ],
+        "education_levels": [
+            "High School Diploma / GED",
+            "Some College / Associate Degree",
+            "Bachelor's Degree (BA / BS)",
+            "Master's Degree (MA / MS / MBA)",
+            "Doctoral / Professional Degree (PhD / JD / MD)",
+        ],
+    },
+    "United Kingdom": {
+        "code": "UK",
+        "currency_symbol": "£",
+        "currency_code": "GBP",
+        "states_cities": {
+            "Greater London": ["London"],
+            "North West": ["Manchester", "Liverpool"],
+            "West Midlands": ["Birmingham", "Coventry"],
+            "Scotland": ["Edinburgh", "Glasgow"],
+            "Wales": ["Cardiff", "Swansea"],
+        },
+        "income_brackets": [
+            "Under £25,000 / year",
+            "£25,000 – £45,000 / year",
+            "£45,000 – £75,000 / year",
+            "£75,000 – £120,000 / year",
+            "Over £120,000 / year",
+        ],
+        "education_levels": [
+            "GCSEs / O-Levels",
+            "A-Levels / BTEC",
+            "Undergraduate Degree (BA / BSc)",
+            "Postgraduate Degree (MA / MSc / MBA)",
+            "Doctorate (PhD)",
+        ],
+    },
+}
+
+CODE_TO_COUNTRY = {v["code"]: k for k, v in COUNTRY_DATA.items()}
+
 DEFAULT_QUESTIONS = [
     {
         "id": "Q1",
@@ -259,6 +369,8 @@ NAV_ORDER = [
     "Executive Reports",
     "Settings",
 ]
+
+BASE_APP_URL = "https://researchflowai-f8pqbsuj748jmxqkzyzpk6.streamlit.app"
 
 
 # --- Supabase Helper Functions ---
@@ -365,11 +477,6 @@ def render_page_nav(current_page):
 
 
 def _build_two_sheet_excel(project_name, title_label, full_df, data_cols, questions_list, mode="overall", banner_col=None):
-    """
-    Generates a 2-sheet Excel workbook:
-      - Sheet 1 ('Index'): Hyperlinks to jump straight to each question's table on Sheet 2.
-      - Sheet 2 ('Tables'): Styled tables for mode='overall' | 'statement' | 'sig'.
-    """
     wb = Workbook()
     ws_idx = wb.active
     ws_idx.title = "Index"
@@ -547,7 +654,6 @@ def _build_two_sheet_excel(project_name, title_label, full_df, data_cols, questi
 
 
 def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n, intl_n, ai_summary_text=""):
-    """Creates a branded, fully editable PowerPoint (.pptx) with native Excel-linked charts."""
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
@@ -731,23 +837,24 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
     return out.getvalue()
 
 
-# --- ONE-QUESTION-PER-PAGE SURVEY WITH CONTINUE & BACK BUTTONS ---
-def render_multipage_survey(questions, sid, lang_code="en", is_preview=False):
+# --- ONE-QUESTION-PER-PAGE SURVEY WITH LOCALIZED COUNTRY/CITY/CURRENCY/EDUCATION ---
+def render_multipage_survey(questions, sid, lang_code="en", country_code=None, is_preview=False):
     if not questions:
         st.info("No questions configured for this survey yet.")
         return
 
-    state_prefix = f"srv_{'prev' if is_preview else 'pub'}_{sid}_{lang_code}"
+    c_tag = (country_code or "default").upper()
+    state_prefix = f"srv_{'prev' if is_preview else 'pub'}_{sid}_{lang_code}_{c_tag}"
     idx_key = f"{state_prefix}_idx"
     ans_key = f"{state_prefix}_ans"
     done_key = f"{state_prefix}_done"
 
     if idx_key not in st.session_state:
-        st.session_state[idx_key] = 0
+        st.session_state[idx_key] = -1  # -1 = Step 0 (Localized Country & Demographics)
     if ans_key not in st.session_state:
         st.session_state[ans_key] = {
             "_lang": lang_code,
-            "_scope": "National (India)" if lang_code in ["en", "hi", "mr", "ta", "te", "bn", "gu"] else "International",
+            "_scope": "International" if (country_code and country_code.upper() != "IN") else "National (India)",
         }
     if done_key not in st.session_state:
         st.session_state[done_key] = False
@@ -770,14 +877,84 @@ def render_multipage_survey(questions, sid, lang_code="en", is_preview=False):
             unsafe_allow_html=True,
         )
         if st.button("Start Another Response", key=f"{state_prefix}_restart"):
-            st.session_state[idx_key] = 0
+            st.session_state[idx_key] = -1
             st.session_state[ans_key] = {"_lang": lang_code}
             st.session_state[done_key] = False
             st.rerun()
         return
 
     total_q = len(questions)
-    cur_idx = max(0, min(st.session_state[idx_key], total_q - 1))
+    cur_idx = st.session_state[idx_key]
+
+    # --- STEP 0: CASCADING COUNTRY / STATE / CITY / CURRENCY / EDUCATION ---
+    if cur_idx == -1:
+        st.progress(1 / (total_q + 1))
+        st.caption(f"Step **1** of **{total_q + 1}** • Location & Demographics • Language: **{SUPPORTED_LANGS.get(lang_code, lang_code)}**")
+
+        st.markdown(
+            """
+            <div class="survey-card">
+                <div class="survey-step-badge">Location & Demographics</div>
+                <div class="survey-q-title">Select your country to localize cities, currency & education</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        country_list = list(COUNTRY_DATA.keys())
+        default_idx = 0
+        if country_code and country_code.upper() in CODE_TO_COUNTRY:
+            matched_name = CODE_TO_COUNTRY[country_code.upper()]
+            default_idx = country_list.index(matched_name)
+        elif st.session_state[ans_key].get("Country") in country_list:
+            default_idx = country_list.index(st.session_state[ans_key]["Country"])
+
+        selected_country = st.selectbox("Country", options=country_list, index=default_idx, key=f"{state_prefix}_country")
+        c_info = COUNTRY_DATA[selected_country]
+        st.caption(f"Currency automatically applied: **{c_info['currency_code']} ({c_info['currency_symbol']})**")
+
+        col1, col2 = st.columns(2)
+        with col1:
+            selected_state = st.selectbox(
+                "State / Region",
+                options=list(c_info["states_cities"].keys()),
+                key=f"{state_prefix}_state_{selected_country}",
+            )
+        with col2:
+            selected_city = st.selectbox(
+                "City",
+                options=c_info["states_cities"][selected_state],
+                key=f"{state_prefix}_city_{selected_country}_{selected_state}",
+            )
+
+        selected_income = st.selectbox(
+            f"Annual Household Income ({c_info['currency_code']})",
+            options=c_info["income_brackets"],
+            key=f"{state_prefix}_income_{selected_country}",
+        )
+        selected_education = st.selectbox(
+            "Highest Level of Education",
+            options=c_info["education_levels"],
+            key=f"{state_prefix}_edu_{selected_country}",
+        )
+
+        st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
+        _, nav_r = st.columns([3.2, 1.4])
+        with nav_r:
+            if st.button("Continue →", key=f"{state_prefix}_demo_next", use_container_width=True):
+                st.session_state[ans_key]["Country"] = selected_country
+                st.session_state[ans_key]["State"] = selected_state
+                st.session_state[ans_key]["City"] = selected_city
+                st.session_state[ans_key]["Currency"] = c_info["currency_code"]
+                st.session_state[ans_key]["Income"] = selected_income
+                st.session_state[ans_key]["Education"] = selected_education
+                st.session_state[ans_key]["_scope"] = "National (India)" if selected_country == "India" else "International"
+                st.session_state[idx_key] = 0
+                st.rerun()
+        return
+
+    # --- QUESTIONS 1..N ---
+    cur_idx = max(0, min(cur_idx, total_q - 1))
     q = questions[cur_idx]
 
     q_id = str(q.get("id", f"Q{cur_idx + 1}"))
@@ -785,8 +962,12 @@ def render_multipage_survey(questions, sid, lang_code="en", is_preview=False):
     q_type = str(q.get("type", "text")).lower()
     options = q.get("options") or []
 
-    st.progress((cur_idx + 1) / total_q)
-    st.caption(f"Question **{cur_idx + 1}** of **{total_q}** • Language: **{SUPPORTED_LANGS.get(lang_code, lang_code)}**")
+    st.progress((cur_idx + 2) / (total_q + 1))
+    st.caption(
+        f"Question **{cur_idx + 1}** of **{total_q}** • "
+        f"Country: **{st.session_state[ans_key].get('Country', 'Global')}** • "
+        f"Language: **{SUPPORTED_LANGS.get(lang_code, lang_code)}**"
+    )
 
     st.markdown(
         f"""
@@ -830,17 +1011,16 @@ def render_multipage_survey(questions, sid, lang_code="en", is_preview=False):
         pi = from_i - 1
         while pi >= 0 and should_skip(questions[pi], temp_ans):
             pi -= 1
-        return max(0, pi)
+        return pi  # returns -1 if going back to Demographics
 
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
     nav_l, _, nav_r = st.columns([1.2, 2, 1.4])
 
     with nav_l:
-        if cur_idx > 0:
-            if st.button("← Back", key=f"{state_prefix}_back_{cur_idx}", use_container_width=True):
-                st.session_state[ans_key][q_id] = current_val
-                st.session_state[idx_key] = find_prev_idx(cur_idx, st.session_state[ans_key])
-                st.rerun()
+        if st.button("← Back", key=f"{state_prefix}_back_{cur_idx}", use_container_width=True):
+            st.session_state[ans_key][q_id] = current_val
+            st.session_state[idx_key] = find_prev_idx(cur_idx, st.session_state[ans_key])
+            st.rerun()
 
     with nav_r:
         temp_answers = dict(st.session_state[ans_key])
@@ -871,10 +1051,11 @@ def render_multipage_survey(questions, sid, lang_code="en", is_preview=False):
 
 
 # =========================================================
-# ROUTING: PUBLIC SURVEY LINK (?survey_id=<uuid>&lang=<code>)
+# ROUTING: PUBLIC SURVEY LINK (?survey_id=<uuid>&lang=<code>&country=<ISO>)
 # =========================================================
 public_survey_id = st.query_params.get("survey_id")
 public_lang = st.query_params.get("lang", "en")
+public_country = st.query_params.get("country", None)
 
 if public_survey_id:
     _, center_col, _ = st.columns([0.6, 2.8, 0.6])
@@ -903,7 +1084,13 @@ if public_survey_id:
         else:
             translations = survey_rec.get("translations_json") or {}
             q_list = translations.get(public_lang) or survey_rec.get("questions_json") or DEFAULT_QUESTIONS
-            render_multipage_survey(q_list, public_survey_id, lang_code=public_lang, is_preview=False)
+            render_multipage_survey(
+                q_list,
+                public_survey_id,
+                lang_code=public_lang,
+                country_code=public_country,
+                is_preview=False,
+            )
     st.stop()
 
 
@@ -969,7 +1156,6 @@ user_id = st.session_state.user.id
 profile = get_user_profile(user_id)
 plan = profile.get("plan", "free")
 
-# Automatic Unlimited Owner Override
 user_email = (getattr(st.session_state.user, "email", "") or profile.get("email", "")).lower()
 if user_email in [e.lower() for e in OWNER_EMAILS]:
     plan = "owner"
@@ -1038,7 +1224,6 @@ with st.sidebar:
         st.session_state.clear()
         st.rerun()
 
-# Top Bar
 t_left, t_right = st.columns([4, 1])
 with t_left:
     st.markdown(f'<div class="crumb">Workspace / {selected_page}</div>', unsafe_allow_html=True)
@@ -1049,7 +1234,7 @@ with t_right:
 
 
 # =========================================================
-# PAGE 0: MY PROJECTS (ZOHO-STYLE DASHBOARD)
+# PAGE 0: MY PROJECTS
 # =========================================================
 if selected_page == "My Projects" or active_project is None:
     st.markdown('<div class="page-heading">My Surveys & Projects</div>', unsafe_allow_html=True)
@@ -1149,7 +1334,6 @@ completeness = (
     else 0
 )
 
-# National vs International counts
 nat_count = 0
 intl_count = 0
 if not df.empty and "_scope" in df.columns:
@@ -1160,7 +1344,7 @@ elif total_n > 0:
 
 
 # =========================================================
-# PAGE 1: OVERVIEW (NEW CLEAN EXECUTIVE LAYOUT)
+# PAGE 1: OVERVIEW
 # =========================================================
 if selected_page == "Overview":
     status_badge = '<span class="badge-live">● LIVE</span>' if is_survey_live else '<span class="badge-paused">● PAUSED</span>'
@@ -1204,7 +1388,7 @@ if selected_page == "Overview":
             st.session_state.nav_page = "Survey & Logic Editor"
             st.rerun()
         st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
-        if st.button("🌍 Multi-Language Links & Quotas", use_container_width=True):
+        if st.button("🌍 Multi-Language & Country Links", use_container_width=True):
             st.session_state.nav_page = "Survey & Link"
             st.rerun()
 
@@ -1268,7 +1452,7 @@ elif selected_page == "AI Brief Studio":
 
 
 # =========================================================
-# PAGE 3: SURVEY & LOGIC EDITOR (ZOHO-STYLE BUILDER)
+# PAGE 3: SURVEY & LOGIC EDITOR
 # =========================================================
 elif selected_page == "Survey & Logic Editor":
     st.markdown(
@@ -1345,17 +1529,17 @@ elif selected_page == "Survey & Logic Editor":
 
 
 # =========================================================
-# PAGE 4: SURVEY & LINK (START/STOP + MULTI-LANGUAGE + QUOTAS)
+# PAGE 4: SURVEY & LINK (START/STOP + MULTI-LANGUAGE & COUNTRY LINKS + QUOTAS)
 # =========================================================
 elif selected_page == "Survey & Link":
     st.markdown(
-        '<div class="page-heading">Survey Launch, Languages & Quotas</div>'
-        '<div class="page-desc">Start/stop your survey instantly, generate global multi-language links, download translation files, and set demographic quotas.</div>',
+        '<div class="page-heading">Survey Launch, Countries & Quotas</div>'
+        '<div class="page-desc">Start/stop your survey, generate Master English & Country-Specific links (auto-localized cities/currency/education), and set quotas.</div>',
         unsafe_allow_html=True,
     )
 
     tab_live, tab_lang, tab_quota, tab_prev = st.tabs(
-        ["🚀 Launch & Start/Stop", "🌍 Multi-Language Links", "🎯 Demographic Quotas", "👀 1-per-Page Preview"]
+        ["🚀 Launch & Start/Stop", "🌍 Country & Language Links", "🎯 Demographic Quotas", "👀 1-per-Page Preview"]
     )
 
     with tab_live:
@@ -1372,12 +1556,41 @@ elif selected_page == "Survey & Link":
                 st.rerun()
 
         st.divider()
-        base_url = f"https://researchflowai-f8pqbsuj748jmxqkzyzpk6.streamlit.app/?survey_id={survey_id}"
+        base_url = f"{BASE_APP_URL}/?survey_id={survey_id}"
         st.write("**Primary Survey Link (English):**")
         st.code(base_url, language="text")
 
     with tab_lang:
-        st.subheader("Translate & Launch Worldwide")
+        # --- NEW: COUNTRY-SPECIFIC LINK GENERATOR ---
+        st.subheader("🔗 Generate English & Country-Specific Links")
+        st.caption("Each country link automatically switches the survey's States, Cities, Currency, Income Brackets, and Education System.")
+
+        selected_countries = st.multiselect(
+            "Select Target Countries for this Study",
+            options=list(COUNTRY_DATA.keys()),
+            default=["India", "South Korea"],
+            key=f"country_gen_{survey_id}",
+        )
+
+        if st.button("Generate English & Country Links", type="primary"):
+            english_link = f"{BASE_APP_URL}/?survey_id={survey_id}&lang=en"
+            st.success("Links generated successfully!")
+            st.markdown("**Master English Link:**")
+            st.code(english_link, language="text")
+
+            if selected_countries:
+                st.markdown("**Country-Specific Links:**")
+                lines = []
+                for country in selected_countries:
+                    code = COUNTRY_DATA[country]["code"]
+                    c_link = f"{BASE_APP_URL}/?survey_id={survey_id}&country={code}"
+                    lines.append(f"{country} : {c_link}")
+                st.code("\n".join(lines), language="text")
+
+        st.divider()
+
+        # --- EXISTING MULTI-LANGUAGE TRANSLATOR ---
+        st.subheader("Translate Survey Text Worldwide")
         target_lang = st.selectbox(
             "Select Target Language / Sub-Language:",
             [k for k in SUPPORTED_LANGS.keys() if k != "en"],
@@ -1402,7 +1615,7 @@ elif selected_page == "Survey & Link":
 
         st.divider()
         st.write("**Active Language Links & Downloadable Translation Files:**")
-        en_url = f"https://researchflowai-f8pqbsuj748jmxqkzyzpk6.streamlit.app/?survey_id={survey_id}&lang=en"
+        en_url = f"{BASE_APP_URL}/?survey_id={survey_id}&lang=en"
         with st.container(border=True):
             lc1, lc2 = st.columns([3, 1])
             lc1.markdown(f"**English (Global)**  \n`{en_url}`")
@@ -1415,7 +1628,7 @@ elif selected_page == "Survey & Link":
             )
 
         for lcode, lquestions in translations_map.items():
-            lurl = f"https://researchflowai-f8pqbsuj748jmxqkzyzpk6.streamlit.app/?survey_id={survey_id}&lang={lcode}"
+            lurl = f"{BASE_APP_URL}/?survey_id={survey_id}&lang={lcode}"
             with st.container(border=True):
                 lc1, lc2 = st.columns([3, 1])
                 lc1.markdown(f"**{SUPPORTED_LANGS.get(lcode, lcode)}**  \n`{lurl}`")
@@ -1448,9 +1661,17 @@ elif selected_page == "Survey & Link":
         st.write(f"**National (India):** {nat_count} responses | **International:** {intl_count} responses")
 
     with tab_prev:
-        p_lang = st.selectbox("Preview Language:", ["en"] + list(translations_map.keys()), format_func=lambda k: SUPPORTED_LANGS.get(k, k))
+        pv1, pv2 = st.columns(2)
+        p_lang = pv1.selectbox("Preview Language:", ["en"] + list(translations_map.keys()), format_func=lambda k: SUPPORTED_LANGS.get(k, k))
+        p_country = pv2.selectbox("Preview Country Localization:", list(COUNTRY_DATA.keys()), index=0)
         prev_qs = translations_map.get(p_lang, active_questions) if p_lang != "en" else active_questions
-        render_multipage_survey(prev_qs, survey_id, lang_code=p_lang, is_preview=True)
+        render_multipage_survey(
+            prev_qs,
+            survey_id,
+            lang_code=p_lang,
+            country_code=COUNTRY_DATA[p_country]["code"],
+            is_preview=True,
+        )
 
     render_page_nav("Survey & Link")
 
