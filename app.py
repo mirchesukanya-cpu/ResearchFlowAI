@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import math
@@ -170,10 +171,41 @@ supabase: Client = create_client(_sb_url, _sb_key)
 OWNER_EMAILS = ["mirchesukanya@gmail.com"]
 
 PLAN_LIMITS = {
-    "free": {"max_projects": 2, "max_responses": 100, "label": "Free Trial (2 Projects)"},
-    "pro": {"max_projects": 10, "max_responses": 2000, "label": "Pro (₹999/mo)"},
-    "agency": {"max_projects": 999, "max_responses": 999999, "label": "Agency (₹2,499/mo)"},
-    "owner": {"max_projects": 999999, "max_responses": 999999, "label": "👑 Owner (Unlimited • Free)"},
+    "free": {
+        "max_projects": 2,
+        "max_responses": 100,
+        "label": "Free Trial (2 Projects)",
+        "price": "₹0",
+        "billing": "First 2 studies free",
+    },
+    "weekly": {
+        "max_projects": 5,
+        "max_responses": 1000,
+        "label": "Weekly Pass (₹499/week)",
+        "price": "₹499",
+        "billing": "Per Week • Ideal for short studies",
+    },
+    "monthly": {
+        "max_projects": 20,
+        "max_responses": 5000,
+        "label": "Monthly Plan (₹1,499/mo)",
+        "price": "₹1,499",
+        "billing": "Per Month • Standard Agencies",
+    },
+    "yearly": {
+        "max_projects": 999,
+        "max_responses": 999999,
+        "label": "Yearly Enterprise (₹11,999/yr)",
+        "price": "₹11,999",
+        "billing": "Per Year • Save 33% (Unlimited)",
+    },
+    "owner": {
+        "max_projects": 999999,
+        "max_responses": 999999,
+        "label": "👑 Owner (Unlimited • Free)",
+        "price": "₹0",
+        "billing": "Admin Access",
+    },
 }
 
 SUPPORTED_LANGS = {
@@ -316,6 +348,8 @@ DEFAULT_QUESTIONS = [
         "skip_logic": None,
         "terminate_if": [],
         "qc_expected": None,
+        "image_url": "",
+        "image_b64": "",
     },
     {
         "id": "Q2",
@@ -325,6 +359,8 @@ DEFAULT_QUESTIONS = [
         "skip_logic": None,
         "terminate_if": [],
         "qc_expected": None,
+        "image_url": "",
+        "image_b64": "",
     },
     {
         "id": "Q3",
@@ -341,6 +377,8 @@ DEFAULT_QUESTIONS = [
         "skip_logic": {"if": "Q2", "equals": "Yes"},
         "terminate_if": [],
         "qc_expected": None,
+        "image_url": "",
+        "image_b64": "",
     },
     {
         "id": "Q4",
@@ -350,6 +388,8 @@ DEFAULT_QUESTIONS = [
         "skip_logic": None,
         "terminate_if": [],
         "qc_expected": None,
+        "image_url": "",
+        "image_b64": "",
     },
     {
         "id": "Q5",
@@ -364,6 +404,8 @@ DEFAULT_QUESTIONS = [
         "skip_logic": None,
         "terminate_if": [],
         "qc_expected": None,
+        "image_url": "",
+        "image_b64": "",
     },
 ]
 
@@ -381,6 +423,31 @@ NAV_ORDER = [
 ]
 
 BASE_APP_URL = "https://researchflowai-f8pqbsuj748jmxqkzyzpk6.streamlit.app"
+
+
+# --- Helpers for Base64 Logo & Images ---
+def encode_image_b64(uploaded_file) -> str:
+    if not uploaded_file:
+        return ""
+    return base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
+
+
+def decode_image_b64(b64_str: str):
+    if not b64_str:
+        return None
+    try:
+        return base64.b64decode(b64_str)
+    except Exception:
+        return None
+
+
+def get_survey_logo_b64(survey_rec: dict) -> str:
+    if not survey_rec:
+        return ""
+    q_json = survey_rec.get("quotas_json") or {}
+    if isinstance(q_json, dict) and q_json.get("client_logo_b64"):
+        return q_json["client_logo_b64"]
+    return ""
 
 
 # --- Supabase Helper Functions ---
@@ -898,11 +965,18 @@ def build_editable_pptx(
     return out.getvalue()
 
 
-# --- ONE-QUESTION-PER-PAGE SURVEY WITH LOCALIZATION + TERMINATION + QC ---
-def render_multipage_survey(questions, sid, lang_code="en", country_code=None, is_preview=False):
+# --- ONE-QUESTION-PER-PAGE SURVEY WITH LOGO + IMAGES + LOCALIZATION + TERMINATION + QC ---
+def render_multipage_survey(questions, sid, lang_code="en", country_code=None, is_preview=False, logo_b64=""):
     if not questions:
         st.info("No questions configured for this survey yet.")
         return
+
+    # Show Client Company Logo at the top of the survey
+    logo_bytes = decode_image_b64(logo_b64)
+    if logo_bytes:
+        lc1, lc2, lc3 = st.columns([1.2, 1.6, 1.2])
+        with lc2:
+            st.image(logo_bytes, use_container_width=True)
 
     c_tag = (country_code or "default").upper()
     state_prefix = f"srv_{'prev' if is_preview else 'pub'}_{sid}_{lang_code}_{c_tag}"
@@ -1063,6 +1137,16 @@ def render_multipage_survey(questions, sid, lang_code="en", country_code=None, i
         unsafe_allow_html=True,
     )
 
+    # Render Question Image / Clipart if provided
+    q_img_b64 = q.get("image_b64") or ""
+    q_img_url = (q.get("image_url") or "").strip()
+    if q_img_b64:
+        img_bytes = decode_image_b64(q_img_b64)
+        if img_bytes:
+            st.image(img_bytes, use_container_width=True)
+    elif q_img_url:
+        st.image(q_img_url, use_container_width=True)
+
     existing_val = st.session_state[ans_key].get(q_id)
     widget_key = f"{state_prefix}_w_{q_id}_{cur_idx}"
 
@@ -1095,7 +1179,7 @@ def render_multipage_survey(questions, sid, lang_code="en", country_code=None, i
         pi = from_i - 1
         while pi >= 0 and should_skip(questions[pi], temp_ans):
             pi -= 1
-        return pi  # returns -1 if going back to Demographics
+        return pi
 
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
     nav_l, _, nav_r = st.columns([1.2, 2, 1.4])
@@ -1201,12 +1285,14 @@ if public_survey_id:
         else:
             translations = survey_rec.get("translations_json") or {}
             q_list = translations.get(public_lang) or survey_rec.get("questions_json") or DEFAULT_QUESTIONS
+            saved_logo_b64 = get_survey_logo_b64(survey_rec)
             render_multipage_survey(
                 q_list,
                 public_survey_id,
                 lang_code=public_lang,
                 country_code=public_country,
                 is_preview=False,
+                logo_b64=saved_logo_b64,
             )
     st.stop()
 
@@ -1390,9 +1476,11 @@ if selected_page == "My Projects" or active_project is None:
             if len(user_projects) >= limits["max_projects"]:
                 st.warning(
                     f"Free Trial limit reached ({limits['max_projects']} projects used). "
-                    "Upgrade to Pro or Agency to create unlimited surveys."
+                    "Upgrade to Weekly, Monthly, or Yearly plan to create more surveys."
                 )
-                st.link_button("💳 Upgrade Plan (Razorpay)", "https://razorpay.com", use_container_width=True)
+                if st.button("💳 View Weekly / Monthly / Yearly Plans", use_container_width=True):
+                    st.session_state.nav_page = "Settings"
+                    st.rerun()
             else:
                 p_name = st.text_input("Survey / Project Name")
                 p_desc = st.text_input("Short Objective (optional)")
@@ -1440,6 +1528,7 @@ survey_id = active_survey["id"]
 active_questions = active_survey.get("questions_json") or DEFAULT_QUESTIONS
 is_survey_live = active_survey.get("is_live", True)
 translations_map = active_survey.get("translations_json") or {}
+saved_logo_b64 = get_survey_logo_b64(active_survey)
 df = load_responses_df(survey_id)
 
 total_n = len(df) if not df.empty else 0
@@ -1501,7 +1590,7 @@ if selected_page == "Overview":
                 safe_update_survey(survey_id, {"is_live": True})
                 st.rerun()
         st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
-        if st.button("✏️ Edit Questions & Skip Logic", use_container_width=True):
+        if st.button("✏️ Edit Questions, Images & Logic", use_container_width=True):
             st.session_state.nav_page = "Survey & Logic Editor"
             st.rerun()
         st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
@@ -1518,7 +1607,7 @@ if selected_page == "Overview":
 elif selected_page == "AI Brief Studio":
     st.markdown(
         '<div class="page-heading">AI Questionnaire Generator</div>'
-        '<div class="page-desc">Generate questions from your brief, then customize every question & skip logic in the Editor.</div>',
+        '<div class="page-desc">Generate questions from your brief, then customize every question, image & skip logic in the Editor.</div>',
         unsafe_allow_html=True,
     )
 
@@ -1569,14 +1658,41 @@ elif selected_page == "AI Brief Studio":
 
 
 # =========================================================
-# PAGE 3: SURVEY & LOGIC EDITOR (WITH TERMINATION & QC)
+# PAGE 3: SURVEY & LOGIC EDITOR (WITH LOGO, IMAGES, TERMINATION & QC)
 # =========================================================
 elif selected_page == "Survey & Logic Editor":
     st.markdown(
-        '<div class="page-heading">Survey & Skip-Logic Editor</div>'
-        '<div class="page-desc">Modify any question, options, skip logic, termination (screen-out) rules, and QC attention checks.</div>',
+        '<div class="page-heading">Survey, Images & Logic Editor</div>'
+        '<div class="page-desc">Upload your company logo, add product images/cliparts to any question, and configure skip logic, termination rules & QC checks.</div>',
         unsafe_allow_html=True,
     )
+
+    # --- Client Company Logo Upload (saved inside quotas_json) ---
+    with st.expander("🏢 Client Company Logo (Shown on Live Survey Link & PPTX Deck)", expanded=False):
+        if saved_logo_b64:
+            st.image(decode_image_b64(saved_logo_b64), width=180, caption="Current Saved Logo")
+        up_logo = st.file_uploader(
+            "Upload Company Logo (PNG / JPG):",
+            type=["png", "jpg", "jpeg"],
+            key=f"ed_logo_up_{survey_id}",
+        )
+        lc_a, lc_b = st.columns([1.2, 2.8])
+        with lc_a:
+            if st.button("💾 Save Logo Live", key=f"ed_logo_save_{survey_id}"):
+                if up_logo:
+                    q_meta = dict(active_survey.get("quotas_json") or {})
+                    q_meta["client_logo_b64"] = encode_image_b64(up_logo)
+                    if safe_update_survey(survey_id, {"quotas_json": q_meta}):
+                        st.success("Company logo saved! It will appear on your live survey link and PPTX deck.")
+                        st.rerun()
+                else:
+                    st.warning("Please upload a logo image first.")
+        with lc_b:
+            if saved_logo_b64 and st.button("🗑️ Remove Logo", key=f"ed_logo_rm_{survey_id}"):
+                q_meta = dict(active_survey.get("quotas_json") or {})
+                q_meta.pop("client_logo_b64", None)
+                safe_update_survey(survey_id, {"quotas_json": q_meta})
+                st.rerun()
 
     if "editor_questions" not in st.session_state or st.session_state.get("editor_survey_id") != survey_id:
         st.session_state.editor_questions = json.loads(json.dumps(active_questions))
@@ -1603,6 +1719,30 @@ elif selected_page == "Survey & Logic Editor":
                 q["options"] = [line.strip() for line in new_opts.splitlines() if line.strip()]
             else:
                 q["options"] = []
+
+            # --- Question Image / Clipart ---
+            st.markdown("**🖼️ Question Image / Clipart (Flipkart / Amazon feature image, etc.)**")
+            img_c1, img_c2 = st.columns(2)
+            q["image_url"] = img_c1.text_input(
+                "Image URL (optional):",
+                value=q.get("image_url") or "",
+                key=f"ed_img_url_{i}",
+                placeholder="https://...",
+            )
+            up_q_img = img_c2.file_uploader(
+                "Or Upload Image / Clipart:",
+                type=["png", "jpg", "jpeg", "webp"],
+                key=f"ed_img_file_{i}",
+            )
+            if up_q_img is not None:
+                q["image_b64"] = encode_image_b64(up_q_img)
+            if q.get("image_b64"):
+                st.image(decode_image_b64(q["image_b64"]), width=220, caption="Uploaded Question Image")
+                if st.button("Remove Uploaded Image", key=f"ed_img_rm_{i}"):
+                    q["image_b64"] = ""
+                    st.rerun()
+            elif (q.get("image_url") or "").strip():
+                st.image(q["image_url"].strip(), width=220, caption="Image URL Preview")
 
             cur_skip = q.get("skip_logic") or {}
             sl_c1, sl_c2 = st.columns(2)
@@ -1654,6 +1794,8 @@ elif selected_page == "Survey & Logic Editor":
                 "skip_logic": None,
                 "terminate_if": [],
                 "qc_expected": None,
+                "image_url": "",
+                "image_b64": "",
             })
             st.rerun()
     with qc_col:
@@ -1666,12 +1808,14 @@ elif selected_page == "Survey & Logic Editor":
                 "skip_logic": None,
                 "terminate_if": [],
                 "qc_expected": "Strongly Agree",
+                "image_url": "",
+                "image_b64": "",
             })
             st.rerun()
     with s_col:
         if st.button("💾 Save All Changes Live", use_container_width=True):
             if safe_update_survey(survey_id, {"questions_json": eq}):
-                st.success("All question, skip-logic, termination & QC changes saved live!")
+                st.success("All questions, images, skip-logic, termination & QC changes saved live!")
                 st.rerun()
 
     render_page_nav("Survey & Logic Editor")
@@ -1748,7 +1892,7 @@ elif selected_page == "Survey & Link":
                 try:
                     t_prompt = f"""
                     Translate the 'text' and every item in 'options' of this JSON survey array into {SUPPORTED_LANGS[target_lang]}.
-                    Keep 'id', 'type', 'skip_logic', 'terminate_if', and 'qc_expected' keys untouched. Return ONLY the valid JSON array.
+                    Keep 'id', 'type', 'skip_logic', 'terminate_if', 'qc_expected', 'image_url', and 'image_b64' keys untouched. Return ONLY the valid JSON array.
 
                     {json.dumps(active_questions)}
                     """
@@ -1790,8 +1934,8 @@ elif selected_page == "Survey & Link":
     with tab_quota:
         st.subheader("Demographic & Regional Quotas")
         st.caption("Set targets by Gender, Country, Tier, Age Group, etc.")
-        existing_quotas = active_survey.get("quotas_json") or {}
-        default_q_rows = existing_quotas.get("rows") if isinstance(existing_quotas, dict) and existing_quotas.get("rows") else [
+        existing_quotas = dict(active_survey.get("quotas_json") or {})
+        default_q_rows = existing_quotas.get("rows") if existing_quotas.get("rows") else [
             {"Dimension": "Scope", "Segment": "National (India)", "Target": 60},
             {"Dimension": "Scope", "Segment": "International", "Target": 40},
             {"Dimension": "Gender", "Segment": "Female", "Target": 50},
@@ -1801,7 +1945,8 @@ elif selected_page == "Survey & Link":
         ]
         edited_q = st.data_editor(pd.DataFrame(default_q_rows), num_rows="dynamic", use_container_width=True)
         if st.button("💾 Save Demographic Quotas"):
-            safe_update_survey(survey_id, {"quotas_json": {"rows": edited_q.to_dict(orient="records")}})
+            existing_quotas["rows"] = edited_q.to_dict(orient="records")
+            safe_update_survey(survey_id, {"quotas_json": existing_quotas})
             st.success("Demographic quotas saved!")
 
         st.divider()
@@ -1818,6 +1963,7 @@ elif selected_page == "Survey & Link":
             lang_code=p_lang,
             country_code=COUNTRY_DATA[p_country]["code"],
             is_preview=True,
+            logo_b64=saved_logo_b64,
         )
 
     render_page_nav("Survey & Link")
@@ -2188,11 +2334,11 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
             st.divider()
             st.subheader("🎨 Brand Your PowerPoint Deck & Choose Chart Types")
             logo_file = st.file_uploader(
-                "Upload Client Company Logo (PNG / JPG — shown on cover & every slide):",
+                "Upload Client Company Logo (optional — uses saved Survey Logo if blank):",
                 type=["png", "jpg", "jpeg"],
                 key=f"ppt_logo_{survey_id}",
             )
-            logo_bytes = logo_file.read() if logo_file else None
+            logo_bytes = logo_file.read() if logo_file else decode_image_b64(saved_logo_b64)
 
             chart_options = [
                 "Column Chart",
@@ -2268,8 +2414,29 @@ elif selected_page == "Settings":
     with tab_bill:
         st.markdown(f"**Current Plan:** {limits['label']}")
         st.write(f"• Projects used: **{len(user_projects)} / {limits['max_projects']}**")
+        st.divider()
+
         if plan != "owner":
-            st.link_button("Upgrade Plan (Razorpay)", "https://razorpay.com")
+            st.subheader("Choose Your Plan (After 2 Free Trials)")
+            p1, p2, p3 = st.columns(3, gap="large")
+            with p1:
+                with st.container(border=True):
+                    st.markdown("### 🗓️ Weekly")
+                    st.markdown("## ₹499 `/ week`")
+                    st.caption("• Up to 5 Projects\n• 1,000 Responses\n• Multi-Country Links & PPTX")
+                    st.link_button("Choose Weekly →", "https://razorpay.com", use_container_width=True)
+            with p2:
+                with st.container(border=True):
+                    st.markdown("### ⭐ Monthly")
+                    st.markdown("## ₹1,499 `/ mo`")
+                    st.caption("• Up to 20 Projects\n• 5,000 Responses\n• Full Analytics, OS & Clusters")
+                    st.link_button("Choose Monthly →", "https://razorpay.com", use_container_width=True)
+            with p3:
+                with st.container(border=True):
+                    st.markdown("### 🚀 Yearly")
+                    st.markdown("## ₹11,999 `/ yr`")
+                    st.caption("• Unlimited Projects\n• Unlimited Responses\n• White-Label Logo & Priority Support")
+                    st.link_button("Choose Yearly →", "https://razorpay.com", use_container_width=True)
 
     with tab_proj:
         if active_project:
