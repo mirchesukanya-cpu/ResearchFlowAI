@@ -662,7 +662,17 @@ def _build_two_sheet_excel(project_name, title_label, full_df, data_cols, questi
     return out.getvalue()
 
 
-def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n, intl_n, ai_summary_text=""):
+def build_editable_pptx(
+    project_name,
+    full_df,
+    data_cols,
+    questions_list,
+    nat_n,
+    intl_n,
+    ai_summary_text="",
+    logo_bytes=None,
+    chart_type_map=None,
+):
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
@@ -675,8 +685,25 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
     LIGHT_BG = RGBColor(244, 246, 249)
     WHITE = RGBColor(255, 255, 255)
 
+    CHART_TYPES = {
+        "Column Chart": XL_CHART_TYPE.COLUMN_CLUSTERED,
+        "Bar Chart (Horizontal)": XL_CHART_TYPE.BAR_CLUSTERED,
+        "Pie Chart": XL_CHART_TYPE.PIE,
+        "Donut Chart": XL_CHART_TYPE.DOUGHNUT,
+        "Line Graph": XL_CHART_TYPE.LINE_MARKERS,
+        "Spider / Radar Chart": XL_CHART_TYPE.RADAR_FILLED,
+    }
+    cycle_order = list(CHART_TYPES.keys())
     q_text_map = {str(q.get("id", "")): q.get("text", "") for q in (questions_list or [])}
 
+    def add_logo(slide, left=Inches(11.4), top=Inches(0.18), height=Inches(0.68)):
+        if logo_bytes:
+            try:
+                slide.shapes.add_picture(io.BytesIO(logo_bytes), left, top, height=height)
+            except Exception:
+                pass
+
+    # --- Slide 1: Cover Slide ---
     s1 = prs.slides.add_slide(blank)
     s1.background.fill.solid()
     s1.background.fill.fore_color.rgb = NAVY
@@ -685,6 +712,8 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
     bar.fill.solid()
     bar.fill.fore_color.rgb = TEAL
     bar.line.fill.background()
+
+    add_logo(s1, left=Inches(10.6), top=Inches(0.65), height=Inches(1.1))
 
     tb = s1.shapes.add_textbox(Inches(1.0), Inches(2.0), Inches(11.0), Inches(2.6))
     tf = tb.text_frame
@@ -708,6 +737,7 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
     p_sub.font.color.rgb = RGBColor(203, 213, 225)
     p_sub.space_before = Pt(18)
 
+    # --- Slide 2: AI Executive Summary ---
     if ai_summary_text:
         s2 = prs.slides.add_slide(blank)
         s2.background.fill.solid()
@@ -718,12 +748,14 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
         hdr.fill.fore_color.rgb = NAVY
         hdr.line.fill.background()
 
-        ht = s2.shapes.add_textbox(Inches(0.6), Inches(0.28), Inches(12.0), Inches(0.6))
+        ht = s2.shapes.add_textbox(Inches(0.6), Inches(0.28), Inches(10.5), Inches(0.6))
         hp = ht.text_frame.paragraphs[0]
         hp.text = "Executive Summary & Key Insights"
         hp.font.size = Pt(24)
         hp.font.bold = True
         hp.font.color.rgb = WHITE
+
+        add_logo(s2)
 
         body = s2.shapes.add_textbox(Inches(0.7), Inches(1.4), Inches(11.9), Inches(5.6))
         btf = body.text_frame
@@ -738,13 +770,21 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
             p.font.color.rgb = NAVY
             p.space_after = Pt(6)
 
-    for col in data_cols:
+    # --- Slide 3+: Question Charts (Diverse Chart Types) ---
+    for idx, col in enumerate(data_cols):
         counts = full_df[col].fillna("No Answer").value_counts().reset_index()
         counts.columns = ["Response", "Count"]
         base_n = int(counts["Count"].sum())
         counts["Pct"] = (counts["Count"] / max(base_n, 1) * 100).round(1)
         top_ans = str(counts.iloc[0]["Response"])
         top_pct = float(counts.iloc[0]["Pct"])
+
+        chosen_label = (
+            chart_type_map.get(col)
+            if chart_type_map and col in chart_type_map
+            else cycle_order[idx % len(cycle_order)]
+        )
+        xl_type = CHART_TYPES.get(chosen_label, XL_CHART_TYPE.COLUMN_CLUSTERED)
 
         sl = prs.slides.add_slide(blank)
         sl.background.fill.solid()
@@ -756,20 +796,22 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
         hdr.line.fill.background()
 
         flag_badge = "🇮🇳 / 🌍" if (nat_n > 0 and intl_n > 0) else ("🇮🇳 India" if nat_n >= intl_n else "🌍 Intl")
-        ht = sl.shapes.add_textbox(Inches(0.6), Inches(0.24), Inches(9.5), Inches(0.6))
+        ht = sl.shapes.add_textbox(Inches(0.6), Inches(0.24), Inches(8.6), Inches(0.6))
         hp = ht.text_frame.paragraphs[0]
-        hp.text = f"{col}  •  Survey Breakdown"
+        hp.text = f"{col}  •  {chosen_label}"
         hp.font.size = Pt(22)
         hp.font.bold = True
         hp.font.color.rgb = WHITE
 
-        bt = sl.shapes.add_textbox(Inches(9.6), Inches(0.32), Inches(3.2), Inches(0.45))
+        bt = sl.shapes.add_textbox(Inches(8.5), Inches(0.32), Inches(2.7), Inches(0.45))
         bp = bt.text_frame.paragraphs[0]
-        bp.text = f"{flag_badge}  |  Base: n = {base_n}"
+        bp.text = f"{flag_badge} | n = {base_n}"
         bp.font.size = Pt(13)
         bp.font.bold = True
         bp.font.color.rgb = RGBColor(94, 234, 212)
         bp.alignment = PP_ALIGN.RIGHT
+
+        add_logo(sl)
 
         full_q_txt = q_text_map.get(col, col)
         qt = sl.shapes.add_textbox(Inches(0.6), Inches(1.22), Inches(12.1), Inches(0.7))
@@ -782,23 +824,33 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
         qp.font.color.rgb = SLATE
 
         chart_data = CategoryChartData()
-        chart_data.categories = [str(x)[:40] for x in counts["Response"].tolist()]
+        chart_data.categories = [str(x)[:36] for x in counts["Response"].tolist()]
         chart_data.add_series("Share (%)", counts["Pct"].tolist())
 
         chart_frame = sl.shapes.add_chart(
-            XL_CHART_TYPE.COLUMN_CLUSTERED,
+            xl_type,
             Inches(0.6), Inches(2.05), Inches(8.6), Inches(4.85),
             chart_data,
         )
         chart = chart_frame.chart
-        chart.has_legend = False
-        chart.plots[0].has_data_labels = True
-        data_labels = chart.plots[0].data_labels
-        data_labels.number_format = '0.0"%"'
-        data_labels.font.size = Pt(11)
-        data_labels.font.bold = True
-        chart.series[0].format.fill.solid()
-        chart.series[0].format.fill.fore_color.rgb = TEAL
+        chart.has_legend = chosen_label in ["Pie Chart", "Donut Chart", "Spider / Radar Chart"]
+
+        try:
+            plot = chart.plots[0]
+            plot.has_data_labels = True
+            data_labels = plot.data_labels
+            data_labels.number_format = '0.0"%"'
+            data_labels.font.size = Pt(10)
+            data_labels.font.bold = True
+        except Exception:
+            pass
+
+        if chosen_label in ["Column Chart", "Bar Chart (Horizontal)"]:
+            try:
+                chart.series[0].format.fill.solid()
+                chart.series[0].format.fill.fore_color.rgb = TEAL
+            except Exception:
+                pass
 
         box = sl.shapes.add_shape(1, Inches(9.5), Inches(2.05), Inches(3.25), Inches(4.85))
         box.fill.solid()
@@ -835,7 +887,7 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
             "Strong majority consensus observed." if top_pct >= 50
             else "Plurality preference — monitor secondary options."
         )
-        p4.text = f"Significance Note:\n{sig_note}\n\nBase: n = {base_n}\nTip: Right-click chart → Edit Data to update numbers."
+        p4.text = f"Significance Note:\n{sig_note}\n\nBase: n = {base_n}\nTip: Right-click chart → Edit Data."
         p4.font.size = Pt(12)
         p4.font.color.rgb = SLATE
         p4.space_before = Pt(14)
@@ -2133,7 +2185,33 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
                     use_container_width=True,
                 )
 
-            st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+            st.divider()
+            st.subheader("🎨 Brand Your PowerPoint Deck & Choose Chart Types")
+            logo_file = st.file_uploader(
+                "Upload Client Company Logo (PNG / JPG — shown on cover & every slide):",
+                type=["png", "jpg", "jpeg"],
+                key=f"ppt_logo_{survey_id}",
+            )
+            logo_bytes = logo_file.read() if logo_file else None
+
+            chart_options = [
+                "Column Chart",
+                "Bar Chart (Horizontal)",
+                "Pie Chart",
+                "Donut Chart",
+                "Line Graph",
+                "Spider / Radar Chart",
+            ]
+            with st.expander("Customize Chart Type per Question (Optional — auto-cycles by default)"):
+                chart_type_map = {}
+                for idx, col in enumerate(data_cols):
+                    chart_type_map[col] = st.selectbox(
+                        f"Chart for {col}:",
+                        options=chart_options,
+                        index=idx % len(chart_options),
+                        key=f"ppt_ct_{survey_id}_{col}",
+                    )
+
             pptx_bytes = build_editable_pptx(
                 active_project["name"],
                 full_df,
@@ -2142,9 +2220,11 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
                 nat_count,
                 intl_count,
                 st.session_state.get("ai_summary", ""),
+                logo_bytes=logo_bytes,
+                chart_type_map=chart_type_map,
             )
             st.download_button(
-                "📊 Download Editable PowerPoint Deck (.pptx)",
+                "📊 Download Branded Multi-Chart PowerPoint (.pptx)",
                 data=pptx_bytes,
                 file_name=f"{active_project['name'].replace(' ', '_')}_Presentation.pptx",
                 mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
