@@ -1772,7 +1772,7 @@ elif selected_page == "Survey & Link":
 
 
 # =========================================================
-# PAGE 5 & 6: DATA ANALYTICS, RAW DATA EDITOR & EXPORTS
+# PAGE 5 & 6: DATA ANALYTICS, OS, CLUSTER, RAW DATA EDITOR & EXPORTS
 # =========================================================
 elif selected_page in ["Data Analytics", "Executive Reports"]:
     title_txt = "Data Analytics & Raw Data Studio" if selected_page == "Data Analytics" else "Executive Reports & Exports"
@@ -1812,7 +1812,13 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
             m3.markdown(f'<div class="kpi-card coral"><div class="kpi-lbl">International</div><div class="kpi-val">{intl_count}</div></div>', unsafe_allow_html=True)
             m4.markdown(f'<div class="kpi-card navy"><div class="kpi-lbl">Completeness</div><div class="kpi-val">{completeness}%</div></div>', unsafe_allow_html=True)
 
-            tab_charts, tab_ct, tab_raw = st.tabs(["📊 Visual Charts", "🔀 Cross-Tab Builder", "📝 Raw Data Editor (In-App)"])
+            tab_charts, tab_ct, tab_os, tab_cluster, tab_raw = st.tabs([
+                "📊 Visual Charts",
+                "🔀 Cross-Tab Builder",
+                "🧮 OS Calculator (Editable)",
+                "🎯 Cluster Analysis (Editable)",
+                "📝 Raw Data Editor (In-App)",
+            ])
 
             with tab_charts:
                 for col in data_cols:
@@ -1847,6 +1853,158 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
                     )
                 else:
                     st.info("Need at least 2 questions to build a Cross-Tab.")
+
+            with tab_os:
+                st.subheader("🧮 Editable OS (Overall / Opportunity Score) Formula")
+                st.caption("Define your own numeric weights or formula. Any client can edit the formula on the fly and see recalculated scores instantly.")
+
+                os_col = st.selectbox("Select Question / Column to score:", options=data_cols, key=f"os_col_{survey_id}")
+                unique_opts = sorted([str(x) for x in full_df[os_col].dropna().unique().tolist()])
+
+                st.markdown("**1. Assign Score / Weight to each option (editable):**")
+                default_weights = pd.DataFrame([
+                    {"Option": opt, "Weight / Score": float(len(unique_opts) - idx)}
+                    for idx, opt in enumerate(unique_opts)
+                ])
+                edited_weights = st.data_editor(
+                    default_weights,
+                    num_rows="fixed",
+                    use_container_width=True,
+                    key=f"os_w_{survey_id}_{os_col}",
+                )
+
+                weight_map = dict(zip(edited_weights["Option"].astype(str), edited_weights["Weight / Score"].astype(float)))
+                temp_scores = full_df[os_col].astype(str).map(weight_map)
+
+                top2_opts = edited_weights.sort_values("Weight / Score", ascending=False).head(2)["Option"].astype(str).tolist()
+                bot2_opts = edited_weights.sort_values("Weight / Score", ascending=True).head(2)["Option"].astype(str).tolist()
+
+                base_valid = int(temp_scores.notna().sum())
+                mean_score = float(temp_scores.mean()) if base_valid > 0 else 0.0
+                top_2_box = float((full_df[os_col].astype(str).isin(top2_opts).sum() / max(base_valid, 1)) * 100)
+                bottom_2_box = float((full_df[os_col].astype(str).isin(bot2_opts).sum() / max(base_valid, 1)) * 100)
+                net_score = top_2_box - bottom_2_box
+
+                st.markdown("**2. Edit your OS Formula:**")
+                st.caption("Available variables: `Mean`, `Top2Box`, `Bottom2Box`, `NetScore`, `Base`")
+                os_formula = st.text_input(
+                    "OS Formula:",
+                    value="(Top2Box * 0.6) + (Mean * 10 * 0.4)",
+                    key=f"os_formula_{survey_id}",
+                )
+
+                try:
+                    safe_vars = {
+                        "Mean": mean_score,
+                        "Top2Box": top_2_box,
+                        "Bottom2Box": bottom_2_box,
+                        "NetScore": net_score,
+                        "Base": base_valid,
+                    }
+                    os_result = float(eval(os_formula, {"__builtins__": {}}, safe_vars))
+                except Exception as e:
+                    os_result = 0.0
+                    st.error(f"Formula error: {e}")
+
+                oc1, oc2, oc3, oc4 = st.columns(4)
+                oc1.metric("Calculated OS", f"{os_result:.2f}")
+                oc2.metric("Mean Score", f"{mean_score:.2f}")
+                oc3.metric("Top-2 Box", f"{top_2_box:.1f}%")
+                oc4.metric("Bottom-2 Box", f"{bottom_2_box:.1f}%")
+
+                os_summary_df = pd.DataFrame([{
+                    "Question": os_col,
+                    "Base (n)": base_valid,
+                    "Mean": round(mean_score, 2),
+                    "Top2Box (%)": round(top_2_box, 1),
+                    "Bottom2Box (%)": round(bottom_2_box, 1),
+                    "NetScore (%)": round(net_score, 1),
+                    "Formula": os_formula,
+                    "Calculated OS": round(os_result, 2),
+                }])
+                st.download_button(
+                    "📥 Download OS Calculation (.csv)",
+                    data=os_summary_df.to_csv(index=False).encode("utf-8"),
+                    file_name=f"{active_project['name'].replace(' ', '_')}_OS_Score.csv",
+                    mime="text/csv",
+                )
+
+            with tab_cluster:
+                st.subheader("🎯 Editable Cluster Analysis (K-Means Segmentation)")
+                st.caption("Choose which columns to cluster, adjust the number of clusters (K), and rename segments for your client.")
+
+                if len(full_df) < 3 or len(data_cols) < 1:
+                    st.info("Need at least 3 responses and 1 question column to run clustering.")
+                else:
+                    cl_c1, cl_c2 = st.columns([2, 1])
+                    cluster_cols = cl_c1.multiselect(
+                        "Select Columns / Attributes for Clustering:",
+                        options=data_cols,
+                        default=data_cols[:min(3, len(data_cols))],
+                        key=f"cl_cols_{survey_id}",
+                    )
+                    max_k = min(6, max(2, len(full_df) - 1))
+                    n_clusters = cl_c2.slider("Number of Clusters (K):", min_value=2, max_value=max_k, value=min(3, max_k), key=f"cl_k_{survey_id}")
+
+                    if cluster_cols:
+                        try:
+                            from sklearn.cluster import KMeans
+                            from sklearn.preprocessing import StandardScaler
+
+                            X_num = pd.DataFrame()
+                            for cc in cluster_cols:
+                                X_num[cc] = full_df[cc].fillna("Missing").astype("category").cat.codes
+
+                            X_scaled = StandardScaler().fit_transform(X_num)
+                            km = KMeans(n_clusters=n_clusters, random_state=42, n_init=10)
+                            labels = km.fit_predict(X_scaled)
+
+                            st.markdown("**Customize Cluster Names:**")
+                            name_cols = st.columns(n_clusters)
+                            cluster_names = {}
+                            for ki in range(n_clusters):
+                                cluster_names[ki] = name_cols[ki].text_input(
+                                    f"Cluster {ki + 1} Name:",
+                                    value=f"Segment {ki + 1}",
+                                    key=f"cl_name_{survey_id}_{ki}",
+                                )
+
+                            cl_df = full_df[data_cols].copy()
+                            cl_df["Cluster"] = [cluster_names[l] for l in labels]
+
+                            cl_counts = cl_df["Cluster"].value_counts().reset_index()
+                            cl_counts.columns = ["Cluster", "Respondents (n)"]
+                            cl_counts["Share (%)"] = (cl_counts["Respondents (n)"] / len(cl_df) * 100).round(1)
+
+                            g1, g2 = st.columns([1.2, 1])
+                            with g1:
+                                fig_cl = px.pie(
+                                    cl_counts,
+                                    names="Cluster",
+                                    values="Respondents (n)",
+                                    hole=0.45,
+                                    color_discrete_sequence=CHART_PALETTE,
+                                )
+                                fig_cl.update_layout(height=320, margin=dict(l=10, r=10, t=20, b=10))
+                                st.plotly_chart(fig_cl, use_container_width=True)
+                            with g2:
+                                st.dataframe(cl_counts, use_container_width=True, hide_index=True)
+
+                            st.markdown("**Clustered Respondent Data:**")
+                            st.dataframe(cl_df.head(50), use_container_width=True, hide_index=True)
+
+                            st.download_button(
+                                "📥 Download Clustered Data (.csv)",
+                                data=cl_df.to_csv(index=False).encode("utf-8"),
+                                file_name=f"{active_project['name'].replace(' ', '_')}_Clusters.csv",
+                                mime="text/csv",
+                            )
+                        except ImportError:
+                            st.error("Please add `scikit-learn` to your `requirements.txt` file and reboot the app.")
+                        except Exception as e:
+                            st.error(f"Clustering error: {e}")
+                    else:
+                        st.warning("Select at least 1 column above to generate clusters.")
 
             with tab_raw:
                 st.subheader("Live Raw Data Editor")
