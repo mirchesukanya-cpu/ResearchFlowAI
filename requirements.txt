@@ -7,3 +7,4 @@ st-gsheets-connection
 scikit-learn
 supabase
 python-pptx
+scikit-learn
