@@ -314,6 +314,8 @@ DEFAULT_QUESTIONS = [
             "Once every 2-3 months",
         ],
         "skip_logic": None,
+        "terminate_if": [],
+        "qc_expected": None,
     },
     {
         "id": "Q2",
@@ -321,6 +323,8 @@ DEFAULT_QUESTIONS = [
         "type": "radio",
         "options": ["Yes", "No", "I have not visited UrbanStyle"],
         "skip_logic": None,
+        "terminate_if": [],
+        "qc_expected": None,
     },
     {
         "id": "Q3",
@@ -335,6 +339,8 @@ DEFAULT_QUESTIONS = [
             "Unclear return/exchange policy",
         ],
         "skip_logic": {"if": "Q2", "equals": "Yes"},
+        "terminate_if": [],
+        "qc_expected": None,
     },
     {
         "id": "Q4",
@@ -342,6 +348,8 @@ DEFAULT_QUESTIONS = [
         "type": "radio",
         "options": ["Much better", "Somewhat better", "About the same", "Somewhat worse", "Much worse"],
         "skip_logic": None,
+        "terminate_if": [],
+        "qc_expected": None,
     },
     {
         "id": "Q5",
@@ -354,6 +362,8 @@ DEFAULT_QUESTIONS = [
             "Try & Buy / doorstep exchange",
         ],
         "skip_logic": None,
+        "terminate_if": [],
+        "qc_expected": None,
     },
 ]
 
@@ -455,7 +465,6 @@ def call_gemini_text(prompt):
 
 
 def render_page_nav(current_page):
-    """Consistent Back & Next navigation buttons for changing pages."""
     idx = NAV_ORDER.index(current_page)
     st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
     st.divider()
@@ -837,7 +846,7 @@ def build_editable_pptx(project_name, full_df, data_cols, questions_list, nat_n,
     return out.getvalue()
 
 
-# --- ONE-QUESTION-PER-PAGE SURVEY WITH LOCALIZED COUNTRY/CITY/CURRENCY/EDUCATION ---
+# --- ONE-QUESTION-PER-PAGE SURVEY WITH LOCALIZATION + TERMINATION + QC ---
 def render_multipage_survey(questions, sid, lang_code="en", country_code=None, is_preview=False):
     if not questions:
         st.info("No questions configured for this survey yet.")
@@ -848,6 +857,7 @@ def render_multipage_survey(questions, sid, lang_code="en", country_code=None, i
     idx_key = f"{state_prefix}_idx"
     ans_key = f"{state_prefix}_ans"
     done_key = f"{state_prefix}_done"
+    term_key = f"{state_prefix}_terminated"
 
     if idx_key not in st.session_state:
         st.session_state[idx_key] = -1  # -1 = Step 0 (Localized Country & Demographics)
@@ -858,6 +868,8 @@ def render_multipage_survey(questions, sid, lang_code="en", country_code=None, i
         }
     if done_key not in st.session_state:
         st.session_state[done_key] = False
+    if term_key not in st.session_state:
+        st.session_state[term_key] = False
 
     def should_skip(q_obj, answers_dict):
         skip = q_obj.get("skip_logic")
@@ -880,6 +892,26 @@ def render_multipage_survey(questions, sid, lang_code="en", country_code=None, i
             st.session_state[idx_key] = -1
             st.session_state[ans_key] = {"_lang": lang_code}
             st.session_state[done_key] = False
+            st.session_state[term_key] = False
+            st.rerun()
+        return
+
+    if st.session_state[term_key]:
+        st.markdown(
+            """
+            <div class="survey-card" style="text-align:center; border-top-color:#E11D48;">
+                <div class="badge-paused">SCREENED OUT</div>
+                <div class="survey-q-title" style="margin-top:14px;">Thank you for your time</div>
+                <p style="color:#475569;">Based on your response, you do not qualify for the remainder of this survey.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("Start Another Response", key=f"{state_prefix}_restart_term"):
+            st.session_state[idx_key] = -1
+            st.session_state[ans_key] = {"_lang": lang_code}
+            st.session_state[done_key] = False
+            st.session_state[term_key] = False
             st.rerun()
         return
 
@@ -1025,6 +1057,37 @@ def render_multipage_survey(questions, sid, lang_code="en", country_code=None, i
     with nav_r:
         temp_answers = dict(st.session_state[ans_key])
         temp_answers[q_id] = current_val
+
+        # --- QC Flag Check ---
+        if q.get("qc_expected"):
+            passed = str(current_val).strip().lower() == str(q["qc_expected"]).strip().lower()
+            temp_answers["_qc_status"] = "PASS" if passed else "FAIL"
+            if not passed:
+                temp_answers["_qc_failed_on"] = q_id
+
+        # --- Termination Logic Check ---
+        term_list = [str(x).strip().lower() for x in (q.get("terminate_if") or [])]
+        is_terminated = False
+        if term_list and isinstance(current_val, str):
+            selected_vals = [x.strip().lower() for x in current_val.split(",")]
+            is_terminated = any(val in term_list for val in selected_vals)
+
+        if is_terminated:
+            if st.button("Continue →", key=f"{state_prefix}_term_{cur_idx}", use_container_width=True):
+                temp_answers["_status"] = "Terminated"
+                temp_answers["_terminated_at"] = q_id
+                if not is_preview:
+                    try:
+                        supabase.table("responses").insert({
+                            "survey_id": sid,
+                            "answers_json": temp_answers,
+                        }).execute()
+                    except Exception:
+                        pass
+                st.session_state[term_key] = True
+                st.rerun()
+            return
+
         next_idx = find_next_idx(cur_idx, temp_answers)
 
         if next_idx < total_q:
@@ -1040,6 +1103,8 @@ def render_multipage_survey(questions, sid, lang_code="en", country_code=None, i
                     st.rerun()
                 else:
                     try:
+                        temp_answers["_status"] = "Completed"
+                        temp_answers.setdefault("_qc_status", "PASS")
                         supabase.table("responses").insert({
                             "survey_id": sid,
                             "answers_json": temp_answers,
@@ -1452,12 +1517,12 @@ elif selected_page == "AI Brief Studio":
 
 
 # =========================================================
-# PAGE 3: SURVEY & LOGIC EDITOR
+# PAGE 3: SURVEY & LOGIC EDITOR (WITH TERMINATION & QC)
 # =========================================================
 elif selected_page == "Survey & Logic Editor":
     st.markdown(
         '<div class="page-heading">Survey & Skip-Logic Editor</div>'
-        '<div class="page-desc">Modify any question, change options, add/delete questions, and control conditional skip logic.</div>',
+        '<div class="page-desc">Modify any question, options, skip logic, termination (screen-out) rules, and QC attention checks.</div>',
         unsafe_allow_html=True,
     )
 
@@ -1504,11 +1569,29 @@ elif selected_page == "Survey & Logic Editor":
             else:
                 q["skip_logic"] = None
 
+            st.markdown("**🚫 Termination & ✅ Quality Control (QC)**")
+            t_col1, t_col2 = st.columns(2)
+            term_val = t_col1.text_input(
+                "Terminate survey if answer equals (comma-separated for multiple):",
+                value=", ".join(q.get("terminate_if") or []),
+                key=f"ed_term_{i}",
+                help="Example: I have not visited UrbanStyle, Under 18",
+            )
+            q["terminate_if"] = [x.strip() for x in term_val.split(",") if x.strip()]
+
+            qc_expected = t_col2.text_input(
+                "QC Question expected answer (blank = not a QC question):",
+                value=q.get("qc_expected") or "",
+                key=f"ed_qc_{i}",
+                help="If a respondent picks anything else, they are flagged as QC Fail in raw data.",
+            )
+            q["qc_expected"] = qc_expected.strip() or None
+
             if st.button("🗑️ Delete Question", key=f"ed_del_{i}"):
                 eq.pop(i)
                 st.rerun()
 
-    a_col, s_col = st.columns(2)
+    a_col, qc_col, s_col = st.columns(3)
     with a_col:
         if st.button("➕ Add New Question", use_container_width=True):
             eq.append({
@@ -1517,19 +1600,33 @@ elif selected_page == "Survey & Logic Editor":
                 "type": "radio",
                 "options": ["Option 1", "Option 2"],
                 "skip_logic": None,
+                "terminate_if": [],
+                "qc_expected": None,
+            })
+            st.rerun()
+    with qc_col:
+        if st.button("🛡️ + Insert QC Check", use_container_width=True):
+            eq.append({
+                "id": f"QC{len(eq) + 1}",
+                "text": "Quality Check: Please select 'Strongly Agree' to confirm you are reading carefully.",
+                "type": "radio",
+                "options": ["Strongly Disagree", "Disagree", "Neutral", "Agree", "Strongly Agree"],
+                "skip_logic": None,
+                "terminate_if": [],
+                "qc_expected": "Strongly Agree",
             })
             st.rerun()
     with s_col:
         if st.button("💾 Save All Changes Live", use_container_width=True):
             if safe_update_survey(survey_id, {"questions_json": eq}):
-                st.success("All question & skip-logic changes saved live!")
+                st.success("All question, skip-logic, termination & QC changes saved live!")
                 st.rerun()
 
     render_page_nav("Survey & Logic Editor")
 
 
 # =========================================================
-# PAGE 4: SURVEY & LINK (START/STOP + MULTI-LANGUAGE & COUNTRY LINKS + QUOTAS)
+# PAGE 4: SURVEY & LINK
 # =========================================================
 elif selected_page == "Survey & Link":
     st.markdown(
@@ -1561,7 +1658,6 @@ elif selected_page == "Survey & Link":
         st.code(base_url, language="text")
 
     with tab_lang:
-        # --- NEW: COUNTRY-SPECIFIC LINK GENERATOR ---
         st.subheader("🔗 Generate English & Country-Specific Links")
         st.caption("Each country link automatically switches the survey's States, Cities, Currency, Income Brackets, and Education System.")
 
@@ -1589,7 +1685,6 @@ elif selected_page == "Survey & Link":
 
         st.divider()
 
-        # --- EXISTING MULTI-LANGUAGE TRANSLATOR ---
         st.subheader("Translate Survey Text Worldwide")
         target_lang = st.selectbox(
             "Select Target Language / Sub-Language:",
@@ -1601,7 +1696,7 @@ elif selected_page == "Survey & Link":
                 try:
                     t_prompt = f"""
                     Translate the 'text' and every item in 'options' of this JSON survey array into {SUPPORTED_LANGS[target_lang]}.
-                    Keep 'id', 'type', and 'skip_logic' keys untouched. Return ONLY the valid JSON array.
+                    Keep 'id', 'type', 'skip_logic', 'terminate_if', and 'qc_expected' keys untouched. Return ONLY the valid JSON array.
 
                     {json.dumps(active_questions)}
                     """
@@ -1755,7 +1850,7 @@ elif selected_page in ["Data Analytics", "Executive Reports"]:
 
             with tab_raw:
                 st.subheader("Live Raw Data Editor")
-                st.caption("Edit any cell directly below, then click **Save Edits to Database**. Changes reflect immediately across all charts & exports.")
+                st.caption("Edit any cell directly below, then click **Save Edits to Database**. Status & QC flags (`_status`, `_terminated_at`, `_qc_status`) are included automatically.")
                 editable_cols = [c for c in full_df.columns if c not in ["_row_id", "_submitted_at"]]
                 edited_df = st.data_editor(
                     full_df[editable_cols],
